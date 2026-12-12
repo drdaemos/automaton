@@ -1,0 +1,206 @@
+{
+  "nodes": [
+    {
+      "id": "ddd968d3b99c1a5d",
+      "type": "group",
+      "x": -30,
+      "y": -30,
+      "width": 946,
+      "height": 756,
+      "label": "01   The agent loop   /   Working proposal",
+      "color": "5"
+    },
+    {
+      "id": "49668e0689e6c9bf",
+      "type": "group",
+      "x": 1002,
+      "y": -30,
+      "width": 430,
+      "height": 756,
+      "label": "02   What Kit cares about",
+      "color": "6"
+    },
+    {
+      "id": "c96406d0d633e5e4",
+      "type": "group",
+      "x": -30,
+      "y": 820,
+      "width": 1462,
+      "height": 352,
+      "label": "03   After the gig   /   Two explanations to test",
+      "color": "3"
+    },
+    {
+      "id": "085db18f65ac74a9",
+      "type": "file",
+      "file": "docs/board/World.md",
+      "x": 0,
+      "y": 0,
+      "width": 370,
+      "height": 292,
+      "color": "5"
+    },
+    {
+      "id": "ccdb6675e431e8ba",
+      "type": "file",
+      "file": "docs/board/Attention.md",
+      "x": 516,
+      "y": 0,
+      "width": 370,
+      "height": 292,
+      "color": "5"
+    },
+    {
+      "id": "f6b59799397307f3",
+      "type": "file",
+      "file": "docs/board/Motivation.md",
+      "x": 1032,
+      "y": 0,
+      "width": 370,
+      "height": 292,
+      "color": "6"
+    },
+    {
+      "id": "ebb73dd3260b42d5",
+      "type": "file",
+      "file": "docs/board/Activity.md",
+      "x": 0,
+      "y": 404,
+      "width": 370,
+      "height": 292,
+      "color": "5"
+    },
+    {
+      "id": "ba5160528644ac15",
+      "type": "file",
+      "file": "docs/board/Choice.md",
+      "x": 516,
+      "y": 404,
+      "width": 370,
+      "height": 292,
+      "color": "5"
+    },
+    {
+      "id": "bd0e8a63ae3885fd",
+      "type": "file",
+      "file": "docs/board/Intentions.md",
+      "x": 1032,
+      "y": 404,
+      "width": 370,
+      "height": 292,
+      "color": "6"
+    },
+    {
+      "id": "c51a370e2d91e669",
+      "type": "file",
+      "file": "docs/board/Recall.md",
+      "x": 0,
+      "y": 850,
+      "width": 370,
+      "height": 292,
+      "color": "3"
+    },
+    {
+      "id": "38cf8e67fb07c15f",
+      "type": "file",
+      "file": "docs/board/After-the-gig.md",
+      "x": 516,
+      "y": 850,
+      "width": 370,
+      "height": 292,
+      "color": "4"
+    },
+    {
+      "id": "7e39c932fd1c8948",
+      "type": "file",
+      "file": "docs/board/Plan.md",
+      "x": 1032,
+      "y": 850,
+      "width": 370,
+      "height": 292,
+      "color": "3"
+    }
+  ],
+  "edges": [
+    {
+      "id": "04b08d0a373a39ba",
+      "fromNode": "085db18f65ac74a9",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "ccdb6675e431e8ba",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "visible cues"
+    },
+    {
+      "id": "4bc3a306f9fc8f15",
+      "fromNode": "ccdb6675e431e8ba",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "ba5160528644ac15",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "an opening"
+    },
+    {
+      "id": "8aeb15584a85f724",
+      "fromNode": "ba5160528644ac15",
+      "fromSide": "left",
+      "fromEnd": "none",
+      "toNode": "ebb73dd3260b42d5",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "try or continue"
+    },
+    {
+      "id": "96d59038a8c25f6c",
+      "fromNode": "ebb73dd3260b42d5",
+      "fromSide": "top",
+      "fromEnd": "none",
+      "toNode": "085db18f65ac74a9",
+      "toSide": "bottom",
+      "toEnd": "arrow",
+      "label": "consequences"
+    },
+    {
+      "id": "0d8493695e08b06a",
+      "fromNode": "f6b59799397307f3",
+      "fromSide": "left",
+      "fromEnd": "none",
+      "toNode": "ccdb6675e431e8ba",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "interests"
+    },
+    {
+      "id": "2faa7746dfab4c8b",
+      "fromNode": "ba5160528644ac15",
+      "fromSide": "right",
+      "fromEnd": "arrow",
+      "toNode": "bd0e8a63ae3885fd",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "make or revisit"
+    },
+    {
+      "id": "0e688500a5083605",
+      "fromNode": "c51a370e2d91e669",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "38cf8e67fb07c15f",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "test A"
+    },
+    {
+      "id": "cdfc447efc866ebe",
+      "fromNode": "7e39c932fd1c8948",
+      "fromSide": "left",
+      "fromEnd": "none",
+      "toNode": "38cf8e67fb07c15f",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "test B"
+    }
+  ]
+}
