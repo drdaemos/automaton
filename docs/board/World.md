@@ -1,7 +1,5 @@
 ## World
 
-Kit is eating before a gig. A stranger in a Fender shirt is nearby. Kit can see the logo. Only she knows that she is waiting for a friend.
+The world keeps time, tracks people and objects, and resolves what happens when someone acts.
 
-**Player move** · Sit between them before Kit sees the shirt. Which cue could still bring Jo to mind?
-
-[Attention](Attention.md) · [Memory](Memory.md)
+A change can produce a **cue**. Each [agent](Agent.md) can pick up only the cues available to them.

@@ -1,12 +1,16 @@
 # Open questions
 
-**Next** · [After the gig](After-the-gig.md) compares a [reminder](Recall.md) with a [decision](Plan.md). What makes a thought worth carrying forward?
+## When does a thought become an intention?
 
-## Other questions to keep
+A [memory](Memory.md) can bring an idea back. An [intention](Intentions.md) could also give it priority when the opportunity arrives. Would a separate record of the decision change what the person actually does?
 
-- [Attention](Attention.md) — When should a thought interrupt an activity? Try calling Kit's name while he waits for the stranger to pause.
-- [Choice](Choice.md) — How might Kit think of walking to the bus with someone when he wants to keep talking and they need to leave?
-- [Motivation](Motivation.md) — Could planning ahead vary by person? Compare two equally hungry people choosing where to eat before a show.
-- [Identity](Identity.md) — When would being seen as a musician change a choice that enjoyment alone already explains?
+[Compare a passing thought, a private decision and a completed task](../scenarios/Comparisons.md).
 
-Add the observation that would help settle each question. Move agreed conclusions to the [board](README.md).
+## What else would change behavior?
+
+- **Attention** · Which changes in focus justify interrupting an [activity](Activity.md)?
+- **Planning** · Could people differ in how far ahead they look? What changes before they start a long activity?
+- **Finding options** · How might someone think of asking another person to take over an unfinished task?
+- **Identity** · When do belonging, personal enjoyment and public recognition lead to different [choices](Choice.md)?
+
+[Return to the model](README.md)

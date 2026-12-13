@@ -1,7 +1,5 @@
 ## Attention
 
-Kit notices the shirt. A question comes to mind. He keeps eating while he waits for a chance to speak. A memory of his old band competes with the question.
+A cue, a physical need, a memory or a possible action can come to mind. **Focus** is what currently holds attention.
 
-**Proposal** · People, memories and possible actions can all hold the same person's focus.
-
-[Memory](Memory.md) · [Choice](Choice.md)
+One thought can lead to another. The current [activity](Activity.md) can carry on throughout.

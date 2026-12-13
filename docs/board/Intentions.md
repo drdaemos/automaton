@@ -1,7 +1,5 @@
 ## Intentions
 
-“I’ll text Jo after the gig.” Kit has made a decision. It could affect what he does hours later, even after his attention moves on.
+An intention is a decision to follow through later. It can outlast a change of focus.
 
-**Reconsider** · Jo calls during the break. They arrange a rehearsal. What reason remains to send the message?
-
-[After the gig](After-the-gig.md) · [Memory](Memory.md)
+When the right moment arrives, the agent can act, revise the plan or drop it if the goal is already met.

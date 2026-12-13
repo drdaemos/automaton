@@ -1,7 +1,5 @@
 ## Motivation
 
-Hunger makes dinner urgent. An interest in music draws Kit to the logo. Missing his old band might make a message to Jo worth the effort.
+Physical needs change as time passes. Interests and priorities tend to last longer.
 
-**Vary one thing** · Keep Kit equally hungry. Give him a stronger wish to play again. What gets his attention first?
-
-[Identity](Identity.md) · [Choice](Choice.md)
+Both influence what draws [attention](Attention.md) and which outcomes seem worth the effort. An urgent need can make waiting costly.

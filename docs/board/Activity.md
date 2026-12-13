@@ -1,7 +1,5 @@
 ## Activity
 
-Kit asks about the shirt between bites. The stranger can answer, turn away or introduce him to her friend. Each response changes what Kit can do next.
+What a person is doing now. An activity takes time and can continue while [attention](Attention.md) shifts.
 
-**Player move** · Play the stranger. Ask Kit when he last played with his band.
-
-[World](World.md) · [Attention](Attention.md)
+A person can pause, combine or finish activities. Their actions change the [world](World.md), including what others can observe.

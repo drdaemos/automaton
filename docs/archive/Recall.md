@@ -4,4 +4,4 @@ Kit thinks about Jo again when something reminds him of their band. He decides w
 
 **Prediction** · Seeing their old poster could prompt a message before the encore.
 
-[Memory](Memory.md) · [Compare](After-the-gig.md)
+[Memory](../board/Memory.md) · [Compare](After-the-gig.md)

@@ -4,7 +4,7 @@
 
 Kit remembers Jo at dinner. Hours later, the player can point out an old band poster or let the show end quietly.
 
-[A · Reminder](Recall.md) · [B · Decision](Plan.md) · [Questions](Questions.md)
+[A · Reminder](Recall.md) · [B · Decision](Plan.md) · [Questions](../board/Questions.md)
 
 ### Run the comparison
 
