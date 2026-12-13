@@ -33,7 +33,7 @@
     {
       "id": "085db18f65ac74a9",
       "type": "file",
-      "file": "docs/board/World.md",
+      "file": "board/World.md",
       "x": 0,
       "y": 0,
       "width": 370,
@@ -43,7 +43,7 @@
     {
       "id": "ccdb6675e431e8ba",
       "type": "file",
-      "file": "docs/board/Attention.md",
+      "file": "board/Attention.md",
       "x": 516,
       "y": 0,
       "width": 370,
@@ -53,7 +53,7 @@
     {
       "id": "f6b59799397307f3",
       "type": "file",
-      "file": "docs/board/Motivation.md",
+      "file": "board/Motivation.md",
       "x": 1032,
       "y": 0,
       "width": 370,
@@ -63,7 +63,7 @@
     {
       "id": "ebb73dd3260b42d5",
       "type": "file",
-      "file": "docs/board/Activity.md",
+      "file": "board/Activity.md",
       "x": 0,
       "y": 404,
       "width": 370,
@@ -73,7 +73,7 @@
     {
       "id": "ba5160528644ac15",
       "type": "file",
-      "file": "docs/board/Choice.md",
+      "file": "board/Choice.md",
       "x": 516,
       "y": 404,
       "width": 370,
@@ -83,7 +83,7 @@
     {
       "id": "bd0e8a63ae3885fd",
       "type": "file",
-      "file": "docs/board/Intentions.md",
+      "file": "board/Intentions.md",
       "x": 1032,
       "y": 404,
       "width": 370,
@@ -93,7 +93,7 @@
     {
       "id": "c51a370e2d91e669",
       "type": "file",
-      "file": "docs/board/Recall.md",
+      "file": "board/Recall.md",
       "x": 0,
       "y": 850,
       "width": 370,
@@ -103,7 +103,7 @@
     {
       "id": "38cf8e67fb07c15f",
       "type": "file",
-      "file": "docs/board/After-the-gig.md",
+      "file": "board/After-the-gig.md",
       "x": 516,
       "y": 850,
       "width": 370,
@@ -113,7 +113,7 @@
     {
       "id": "7e39c932fd1c8948",
       "type": "file",
-      "file": "docs/board/Plan.md",
+      "file": "board/Plan.md",
       "x": 1032,
       "y": 850,
       "width": 370,

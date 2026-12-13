@@ -6,7 +6,7 @@ Play one person in a town where everyone else has a life of their own. The playe
 
 ## Open in Obsidian
 
-Clone the repository and choose **Open folder as vault**. Select the **automaton** repository root. Open [Automaton.canvas](../../Automaton.canvas). The cards are Markdown notes you can edit directly. This page also works on GitHub.
+Clone the repository. In Obsidian, choose **Open folder as vault** and select the existing **docs** folder inside **automaton**. Open [Automaton.canvas](../Automaton.canvas) at the top of the vault. The cards are Markdown notes in `board/` that you can edit directly. This page also works on GitHub.
 
 Follow the arrows clockwise from **World**. The right side covers what matters to Kit and what he has decided. The bottom row holds two competing explanations and the scene that could distinguish them.
 
@@ -66,4 +66,4 @@ The examples illustrate proposals. The scores are experiments. The agent loop st
 
 ## How to update this board
 
-Edit the linked note when an idea changes. Record agreed decisions here, with the scene that led to each one. Keep competing explanations with their test until we have a result. Save layout changes in `Automaton.canvas` and commit it together with `docs/board/`. The earlier sketches are snapshots.
+Edit the linked note when an idea changes. Record agreed decisions here, with the scene that led to each one. Keep competing explanations with their test until we have a result. Commit `docs/Automaton.canvas` together with `docs/board/`. The earlier sketches are snapshots.
