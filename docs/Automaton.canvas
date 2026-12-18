@@ -1,0 +1,17 @@
+{
+	"nodes":[
+		{"id":"b7339d748fced464","type":"group","x":0,"y":0,"width":740,"height":564,"color":"5","label":"Player and agents"},
+		{"id":"fbed65c813a7261e","type":"text","text":"## Automaton\n\nPlay one character in a believable world. Discover stories through what other people do and how you respond.","x":0,"y":-222,"width":1270,"height":134},
+		{"id":"d674e89adbf72953","type":"text","text":"### Player","x":254,"y":34,"width":232,"height":92},
+		{"id":"17380e4d366fa3bd","type":"text","text":"### One character","x":254,"y":224,"width":232,"height":92,"color":"5"},
+		{"id":"6b7f61b45f26c8d9","type":"text","text":"### Other agents","x":32,"y":438,"width":236,"height":92,"color":"4"},
+		{"id":"f02742c5bdf74411","type":"text","text":"### Their actions","x":472,"y":438,"width":236,"height":92},
+		{"id":"cd480034fbf4298e","type":"file","file":"board/README.md","x":794,"y":0,"width":476,"height":564,"color":"6"}
+	],
+	"edges":[
+		{"id":"52ec99b2b5209759","fromNode":"d674e89adbf72953","fromSide":"bottom","toNode":"17380e4d366fa3bd","toSide":"top","toEnd":"arrow","label":"creates and influences"},
+		{"id":"55bc9b46d6828fb6","fromNode":"17380e4d366fa3bd","fromSide":"left","toNode":"6b7f61b45f26c8d9","toSide":"top","toEnd":"arrow","label":"interacts with"},
+		{"id":"52401732bf80a573","fromNode":"17380e4d366fa3bd","fromSide":"right","toNode":"f02742c5bdf74411","toSide":"top","toEnd":"arrow","label":"observes"},
+		{"id":"56267d6c063846e9","fromNode":"6b7f61b45f26c8d9","fromSide":"right","toNode":"f02742c5bdf74411","toSide":"left","toEnd":"arrow","label":"choose"}
+	]
+}
