@@ -1,4 +1,4 @@
-## Motivation
+## Proposal · Motivation
 
 Physical needs change as time passes. Interests and priorities tend to last longer.
 

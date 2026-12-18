@@ -1,6 +1,6 @@
-# Scene comparisons
+# Comparing invented scenes
 
-Each scene stands alone. Reuse Alice, Bob and Carol so the reader can follow the roles without learning a new cast.
+These are unconfirmed examples from the [earlier proposal](../Model.md). Each uses the same names for a separate situation.
 
 ## When does a thought become an intention?
 
@@ -21,4 +21,4 @@ A pause alone could mean Bob heard the clock. Watch whether he checks his pocket
 - **Knowledge** · In [The wrong pier](Ferry.md), what can Alice infer from each boat that arrives without Bob?
 - **Identity** · In [The festival portrait](Portrait.md), would Carol wear the apron for a private photo? What if she expects the whole town to see it?
 
-[Open questions](../board/Questions.md)
+[Open questions](../../research/Questions.md)

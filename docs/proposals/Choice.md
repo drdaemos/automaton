@@ -1,4 +1,4 @@
-## Choice
+## Proposal · Choice
 
 When an opportunity appears or an activity needs a decision, compare what each option would cost and achieve.
 

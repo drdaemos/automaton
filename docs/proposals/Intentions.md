@@ -1,4 +1,4 @@
-## Intentions
+## Proposal · Intentions
 
 An intention is a decision to follow through later. It can outlast a change of focus.
 

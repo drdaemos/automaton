@@ -1,4 +1,4 @@
-## Memory
+## Proposal · Memory
 
 What a person remembers shapes what they expect. A familiar cue can bring back an event and suggest an action.
 

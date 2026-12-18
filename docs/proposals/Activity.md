@@ -1,4 +1,4 @@
-## Activity
+## Proposal · Activity
 
 What a person is doing now. An activity takes time and can continue while [attention](Attention.md) shifts.
 

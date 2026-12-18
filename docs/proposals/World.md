@@ -1,4 +1,4 @@
-## World
+## Proposal · World
 
 The world keeps time, tracks people and objects, and resolves what happens when someone acts.
 
