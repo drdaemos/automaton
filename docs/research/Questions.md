@@ -25,6 +25,10 @@ Imagine two colleagues who often commute together. One changes shifts. Each make
 - **Discovery.** What can a third person notice? What could they do to learn more?
 - **Generality.** Can the same rules explain how two strangers gradually become regular travel companions?
 
+## Fantasies that need play to assess
+
+Two of the [player fantasies](../board/Fantasies.md) are hard to judge on paper. Alternative life depends on how different it feels to inhabit each person. Experimentation depends on how the world responds when the player acts differently.
+
 ## A question about levels of detail
 
 Consider a conversation in which someone asks for a lift. If a closer view only adds wording and gestures, the simulation can resolve the same request in either view. If hesitation, interruption or a third person's arrival can change the outcome, the simulation needs to resolve those choices and account for elapsed time.

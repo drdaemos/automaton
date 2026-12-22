@@ -14,7 +14,7 @@
       "type": "group",
       "x": 0,
       "y": 216,
-      "width": 1370,
+      "width": 2200,
       "height": 404,
       "color": "4",
       "label": "Agreed direction"
@@ -24,7 +24,7 @@
       "type": "text",
       "x": 28,
       "y": 244,
-      "width": 638,
+      "width": 1058,
       "height": 348,
       "color": "4",
       "text": "## Playing one person\n\nYour character usually directs their own attention. You can step in and try any physically possible action. How well it goes depends on the character and the world.\n\nOther people choose their own responses and pursue their own lives.\n\n[Project direction](board/Direction.md) · [Glossary](board/README.md)"
@@ -32,32 +32,12 @@
     {
       "id": "0aa1b21d01223002",
       "type": "text",
-      "x": 694,
+      "x": 1114,
       "y": 244,
-      "width": 648,
+      "width": 1058,
       "height": 348,
       "color": "4",
       "text": "## Living another life\n\nPursue your own ambitions, find people you care about and discover what others have been doing. Leave room for them to approach you, too.\n\nKeep the world believable. Start with a few rules that work across everyday situations.\n\n[Ten player fantasies](board/Fantasies.md)"
-    },
-    {
-      "id": "0aa1b21d01223003",
-      "type": "group",
-      "x": 1450,
-      "y": 216,
-      "width": 750,
-      "height": 404,
-      "color": "5",
-      "label": "Selected reference"
-    },
-    {
-      "id": "0aa1b21d01223004",
-      "type": "text",
-      "x": 1478,
-      "y": 244,
-      "width": 694,
-      "height": 348,
-      "color": "5",
-      "text": "## Joining a band\n\nHitori carries her guitar hoping someone will notice. Nijika needs a guitarist for tonight’s show. She sees the guitar and asks Hitori to fill in.\n\nWhat could bring them together? What would Nijika do if Hitori stayed home?\n\n[Read the scene from Bocchi the Rock!](research/Band.md)"
     },
     {
       "id": "0aa1b21d01223005",
@@ -77,7 +57,7 @@
       "width": 1080,
       "height": 224,
       "color": "3",
-      "text": "## Research and experiments\n\nCan the same clue help one person get noticed and another find a bandmate? The proposed rules have only been tested on paper.\n\n[Recognition experiment](research/Recognition.md) · [Worked examples](research/Recognition-tests.md) · [Research index](research/Overview.md)"
+      "text": "## Research and experiments\n\nHow might someone find a person to share an activity with? The proposed rules have only been tested on paper.\n\n[Shared activity proposal](research/Recognition.md) · [Research index](research/Overview.md)"
     },
     {
       "id": "0aa1b21d01223006",

@@ -41,4 +41,4 @@ These are possible outcomes to discuss. Each scene gives the player a way to cha
 | [B · The borrowed key](scenarios/Key.md) | Does a decision survive a distraction? |
 | [C · The festival portrait](scenarios/Portrait.md) | Would a tired person turn back for a chance to belong? |
 
-[Open questions](../research/Questions.md) · [Compare the examples](scenarios/Comparisons.md) · [Selected band scenario](../research/Band.md)
+[Open questions](../research/Questions.md) · [Compare the examples](scenarios/Comparisons.md)

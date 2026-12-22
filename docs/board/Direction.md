@@ -22,7 +22,7 @@ This note records what we agreed to, what we are considering and what remains sp
 
 ## Agreed exploration method
 
-Use representative scenarios from existing fiction to explore what the system needs to support. We selected [joining a band](../research/Band.md) from *Bocchi the Rock!* as our first reference. The [requirements analysis](../research/Band-requirements.md) and [other scenarios](../research/Fiction.md) remain assistant proposals.
+Use representative scenarios from existing fiction to explore what the system needs to support. No reference scenario is currently selected. The [fiction shortlist](../research/Fiction.md) remains an assistant proposal.
 
 ## Design candidates
 
@@ -60,4 +60,4 @@ The number of levels, participant limits and use of narration are open questions
 
 ## Work under review
 
-The [recognition experiment](../research/Recognition.md) explores how someone might spot a possible bandmate. The [earlier model](../proposals/Model.md) explores how attention, activity and intentions might interact. Both are proposals. The architecture remains open.
+The [shared activity proposal](../research/Recognition.md) explores how someone might find a person to do something with. The [earlier model](../proposals/Model.md) explores how attention, activity and intentions might interact. Both are proposals. The architecture remains open.
