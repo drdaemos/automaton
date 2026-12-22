@@ -1,0 +1,5 @@
+# Obsidian keeps personal workspace settings and deleted notes here.
+/.obsidian/
+/.trash/
+/docs/.obsidian/
+/docs/.trash/
