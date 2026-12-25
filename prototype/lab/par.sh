@@ -1,0 +1,6 @@
+#!/bin/sh
+# run the batch on 4 cores and add the parts up
+cd "$(dirname "$0")"; n=${1:-8}; m=${2:-'{}'}
+for i in 0 1 2 3; do node batch.mjs $n "$m" $((i*n+1)) json > /tmp/b$i.json & done; wait
+node -e 'const fs=require("fs");const R=[0,1,2,3].map(i=>JSON.parse(fs.readFileSync("/tmp/b"+i+".json")));const n=R.reduce((a,r)=>a+r.N,0);const S={},per={},use={},avg={};for(const r of R){for(const k in r.S)S[k]=(S[k]||0)+r.S[k]*(k.includes("beliefs ")||k.includes("/seed")?r.N:1);for(const p in r.per){per[p]||={};for(const k in r.per[p])per[p][k]=(per[p][k]||0)+r.per[p][k];avg[p]=r.avgday[p].map((x,i)=>(avg[p]?.[i]||0)+x/4)}for(const k in r.use)use[k]=[0,1].map(i=>(use[k]?.[i]||0)+r.use[k][i]/n)}
+console.log("runs",n,"| per run:",Object.keys(S).filter(k=>!k.startsWith("pair ")).sort().map(k=>k+" "+(S[k]/n).toFixed(2)).join(" | "));console.log(Object.entries(S).filter(x=>x[0].startsWith("pair ")).sort((a,b)=>b[1]-a[1]).slice(0,16).map(x=>x.join(":")).join("  "));console.log("town uses/day early->late",Object.entries(use).map(([k,v])=>k.slice(2)+" "+v.map(x=>x.toFixed(1)).join("->")).join(", "));for(const p in avg)console.log(p.padEnd(7),avg[p].map(x=>x.toFixed(2)).join(" "),JSON.stringify(per[p]||{}).replace(/"/g,""));console.log(R[0].ms|0,"ms/run")'
