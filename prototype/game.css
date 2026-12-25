@@ -192,3 +192,7 @@ nav button[aria-current=true]{color:var(--ink);background:var(--up)}
 @media(min-width:900px){.choose{grid-template-columns:minmax(300px,34vw) minmax(0,1fr);grid-template-rows:auto auto 1fr}.choose .sky{grid-column:1;grid-row:1/4;height:100vh;position:sticky;top:0}.choose .intro{margin:0;padding:56px 48px 8px}.choose h1{font-size:72px}.rail{padding:24px 48px;justify-content:flex-start}.choose .foot{margin:0;padding-left:48px}.near{margin-inline:-26px;padding-inline:26px}}
 
 .uq{color:#ffcf3a;font-weight:600}
+/* the button stays in reach when the card is taller than the screen */
+.modal>div{padding-bottom:0;scrollbar-width:none}
+.modal>div>.solid:last-of-type{position:sticky;bottom:calc(16px + var(--sb));margin-bottom:calc(20px + var(--sb));box-shadow:0 0 0 20px var(--bg)}
+@media(max-height:760px){.face0{height:150px}}

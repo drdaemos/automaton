@@ -28,20 +28,21 @@ The people, their starting beliefs and temperaments, the activities with their a
 
 | Rules | Drinking habits per month | Coffee habits | Slot machine habits |
 |---|---|---|---|
-| All rules | 1.65 | 2.54 | 0.23 |
-| Body does not get used to things | 0.17 | 0.88 | 0.04 |
-| No wanting | 0.73 | 2.65 | 0 |
-| No beliefs from memory | 1.15 | 1.04 | 0.25 |
-| No identity pull | 1.58 | 2.48 | 0.31 |
-| No inhibition | 1.38 | 2.46 | 0.19 |
+| All rules | 1.67 | 2.50 | 0.35 |
+| Body does not get used to things | 0.21 | 0.94 | 0.06 |
+| No wanting | 0.67 | 2.54 | 0 |
+| No beliefs from memory | 1.10 | 0.79 | 0.21 |
+| No identity pull | 1.75 | 2.38 | 0.27 |
+| No inhibition | 1.48 | 2.65 | 0.19 |
 
 - Drinking depends mostly on the body adapting and on wanting. Gambling needs wanting.
 - "I'm freest when someone else decides" formed about 0.35 times per month, so in roughly one town out of three. Without random taste it was 0.08.
+- Phone habits are the most common: 3.9 per month.
 - Inhibition and identity pull hardly change how many habits form. Inhibition mostly changes single moments.
 
 ## Weak spots
 
 - Temperament still decides a lot. Nadia, who is tense, developed a drinking habit in 75% of the months.
-- Some beliefs come almost every time: Sofia's "I'm better on my own" and Elias's "I keep my promises in love" appeared in every month.
+- Some beliefs come almost every time: Sofia's "I'm better on my own" and Elias's "I keep my promises in love" appeared in nearly every month.
 - The numbers were tuned by playing and reading runs. They are not taken from studies.
 - Every activity comes from a fixed list. People cannot invent new ones.
