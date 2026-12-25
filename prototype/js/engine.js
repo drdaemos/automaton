@@ -29,7 +29,7 @@ export const K = {
   pull: .5, pullLearn: .2, pullHalf: 11 * TPD,
   learn: .22, relHalf: 12 * TPD,
   belief: .34, project: 1, duty: .95, sated: .75, temp: .075,
-  brake: 1.25,
+  brake: 1.25, taste: 1.1,
   mods: {},                                     // switches used by the lab
 };
 
@@ -79,6 +79,13 @@ export const oriented = (p, q) => p.d.likes.includes(q.d.g);
 export const dayOf = t => Math.floor(t / TPD), hourOf = t => (t % TPD) / 4, dowOf = t => dayOf(t) % 7;
 export const homeOf = p => 'h:' + p.d.home;
 
+// taste: how strongly this body takes to one thing. Drawn once per town, and nobody
+// knows it, the person included, until they have tried.
+export function taste(p, key) {
+  const T = p.taste ||= {}; if (T[key] !== undefined) return T[key];
+  const u = rnd(p.w.seed, p.i, 11, 'taste' + key), v = rnd(p.w.seed, p.i, 12, 'taste' + key);
+  return T[key] = p.w.k.mods.noTaste ? 1 : Math.exp((u + v - 1) * p.w.k.taste);
+}
 export function tr(p, key) {
   return p.tr[key] || (p.tr[key] = { d: [0, 0, 0, 0, 0, 0], rel: [0, 0, 0, 0, 0, 0], pull: 0, n: 0, worth: 0, sat: 0, last: -9999, yes: 0, asked: 0, hurt: 0, first: -1 });
 }
@@ -172,6 +179,7 @@ function socialOptions(p, t, out, full) {
     if (here && !busyFor(q, t)) {
       for (const id in SOCIAL) {
         const a = SOCIAL[id]; if (a.remote) continue;
+        if (a.heat && id !== 'hold' && !full && !oriented(q, p)) continue;   // a small town knows who likes whom
         if (a.heat && !oriented(p, q)) { if (id !== 'hold') continue; if (T.rel[5] < 1.2) continue; }
         if (id === 'confront' && !(T.hurt > .12)) continue;
         if (id === 'apologise' && !(q.tr['w:' + p.id].hurt > .12)) continue;
@@ -224,7 +232,8 @@ export const closeness = (p, q) => clamp(p.tr['w:' + q.id].rel[5] / 2.2, 0, 1);
 export function lust(p, q) {
   if (!oriented(p, q)) return 0;
   const T = p.tr['w:' + q.id];
-  return clamp(.55 * p.w.spark[p.i][q.i] + .6 * T.pull + .22 * (T.rel[0] + T.rel[2] * .5) * (T.rel[1] > 0 ? 1 : .3) - T.hurt * .5, -.4, 1) * (.35 + 1.1 * p.need.desire);
+  return clamp(.55 * p.w.spark[p.i][q.i] + .6 * T.pull + .22 * (T.rel[0] + T.rel[2] * .5) * (T.rel[1] > 0 ? 1 : .3) - T.hurt * .5, -.4, 1) * (.35 + 1.1 * p.need.desire)
+    * (T.pull >= (p.topPull || 0) ? 1 : .5 + .5 * T.pull / p.topPull);   // attention is finite: someone who fills your head dims the rest
 }
 // everyone reads the other from how it went before. Bolder things need more to go on.
 export function expectYes(p, o) {
@@ -253,7 +262,7 @@ export function weigh(p, o, t, asTarget) {
   if (a.stoke && other) { const x = .5 * p.need.desire * Math.max(0, lust(p, other)) * (a.heat + .25); quick += add('need', x, 'desire'); v += x; }
   // 2 expected chemistry: common knowledge corrected by this person's own memories
   const pred = expected(p, o, keys, asTarget);
-  let yes = 1;
+  let yes = 1; const sel = a.heat && other ? clamp(lust(p, other) * 2.4, 0, 1) : 1;   // liking sex in general says little about this person
   if (other && !asTarget) yes = expectYes(p, o);
   for (let c = 0; c < 6; c++) {
     if (!pred[c]) continue;
@@ -264,11 +273,11 @@ export function weigh(p, o, t, asTarget) {
   // 3 pull: what dopamine has marked as important, stronger when dopamine is up
   if (!k.mods.noPull) {
     const gainD = .75 + .6 * felt(p, 0);
-    for (const key in keys) { const T = p.tr[key]; if (T && T.pull > .01) { const x = k.pull * T.pull * Math.min(1, keys[key]) * gainD * (key[0] === 'w' && a.hostile ? -.3 : 1); v += x; quick += add('pull', x, key); } }
+    for (const key in keys) { const T = p.tr[key]; if (T && T.pull > .01) { const x = k.pull * T.pull * Math.min(1, keys[key]) * gainD * (key[0] === 'w' ? (a.hostile ? -.3 : 1) : sel); v += x; quick += add('pull', x, key); } }
   }
   // 4 beliefs
   const st = stance(p, keys), patience = clamp(.75 + .8 * felt(p, 4), .2, 1.4);
-  if (st.pro) v += add('belief', k.belief * st.pro * (.6 + .4 * patience), st.topPro);
+  if (st.pro) v += add('belief', k.belief * sel * st.pro * (.6 + .4 * patience), st.topPro);
   if (st.con) v += add('against', -k.belief * .45 * st.con * (.6 + .4 * patience), st.topCon);
   // identity: the more you are someone, the more you want to show it
   for (const [id, al] of idCache(p)) { for (const s of IDENTITIES[id].shows) if (keys[s]) v += add('identity', .22 * al * al * Math.min(1, keys[s]) * 1.6, id); }
@@ -322,7 +331,9 @@ function shapeHeat(p, other, o, e, asTarget) {
 }
 function shapePower(p, other, keys, e) {
   const y = keys['q:yield'] || 0, trust = clamp(p.tr['w:' + other.id].rel[5] / 1.6 + p.tr['w:' + other.id].rel[3] * .25, 0, 1.1);
-  if (y) { e[3] += y * (.32 * trust - .07); e[2] += y * (.05 - .16 * trust); e[1] += y * .05 * trust; }
+  if (y) { const s = taste(p, 'q:yield') ** 2; e[3] += y * (.32 * trust * s - .07); e[2] += y * (.05 - .16 * trust * s); e[1] += y * .07 * trust * s; }
+  const l = keys['q:lead'] || 0; // being trusted with someone feels good to some and like a burden to others
+  if (l) { const s = taste(p, 'q:lead') ** 2 - .7; e[0] += l * .1 * trust * s; e[4] += l * .12 * trust * s; e[1] += l * .06 * trust * s; }
 }
 
 // ---------------------------------------------------------------- choosing
@@ -378,19 +389,23 @@ function push(p, eff, scale = 1) {
 function learn(p, o, keys, pred, d, worth, scale = 1) {
   const k = p.w.k, t = p.w.t; let sum = 0; for (const x in keys) sum += Math.min(1, keys[x]);
   const n = p.recv, burst = Math.max(0, d[0]) , err = d.map((x, c) => x - pred[c] * 1);
-  const surprise = clamp(worth - (o.vexp || 0), -1, 1);
+  const surprise = clamp(worth - (o.vexp || 0), -1, 1); let best = null, bs = 0;
   for (const key in keys) {
     const T = tr(p, key), wgt = Math.min(1, keys[key]) / Math.max(1, sum * .55); void n;
     if (T.first < 0) T.first = t;
+    const p0 = T.pull;
     for (let c = 0; c < 6; c++) {
-      T.d[c] = clamp(T.d[c] + k.learn * wgt * err[c] * scale, -.5, .5);
+      const step = k.learn * wgt * err[c] * scale; if (key[0] !== 'p' && Math.abs(step) > bs) { bs = Math.abs(step); best = { key, c, up: step > 0, size: bs }; }
+      T.d[c] = clamp(T.d[c] + step, -.5, .5);
       T.rel[c] += d[c] * Math.min(1, keys[key]) * .5 * scale;
     }
     // wanting moves up quickly towards the size of the dopamine burst, and down slowly
     const aim = clamp(burst * 1.35 + Math.max(0, surprise) * .5, 0, 1), up = aim > T.pull;
     T.pull = clamp(T.pull + k.pullLearn * wgt * (aim - T.pull) * (up ? 1 : .3) * scale, 0, 1);
+    if (best && best.key === key) best.pull = T.pull - p0;
     T.n += scale * Math.min(1, keys[key]); T.last = t; T.worth += (worth - T.worth) * Math.max(.06, .5 / (T.n + 1)) * scale;
   }
+  return best; // the biggest thing this moment taught, for the screen
 }
 function remember(p, m) {
   m.t = p.w.t; m.day = dayOf(p.w.t); m.at = m.at || p.at;
@@ -455,9 +470,10 @@ function doSolo(p, o, info) {
   if (a.cost) p.money -= a.cost;
   if (a.job) { // alertness helps up to a point, tiredness hurts
     const n = felt(p, 2), q = clamp(1 - Math.abs(n - .25) * .9 - Math.max(0, p.need.sleep - .3) * .9 - drunk(p) * .8 + .15 * felt(p, 0), .05, 1.15) * a.job;
-    p.job.perf += (q - p.job.perf) * .06; note.q = q; p.money += p.d.job.pay * (a.late ? .25 : .25) * (p.job.rank ? 1.3 : 1);
+    p.job.perf += (q - p.job.perf) * .06; note.q = q; p.money += p.d.job.pay * .4 * (p.job.rank ? 1.3 : 1);
     eff[4] += (q - .6) * .2; p.job.did = dayOf(t);
   }
+  const ts = taste(p, a.key); for (let c = 0; c < 6; c++) if (c !== 2 && eff[c] > 0) eff[c] *= ts;
   // acting on or against what you believe
   if (o.st.pro) eff[4] += .07 * o.st.pro;
   let guilt = 0;
@@ -468,11 +484,11 @@ function doSolo(p, o, info) {
   const d = push(p, eff, .85 + .3 * rnd(w.seed, t, p.i, 'eff'));
   void scale;
   for (const n in a.need || {}) if (n !== 'sleep' || a.need[n] > -.5) p.need[n] = clamp(p.need[n] + a.need[n], 0, 1);
-  if (a.drip) (p.drip ||= []).push({ e: a.drip, n: 14 });
+  if (a.drip) (p.drip ||= []).push({ e: a.drip.map(x => x * ts), n: 14 });
   if (a.key === 'a:drink') { p.buzz = clamp((p.buzz || 0) + .3, 0, 1.2); p.drinks = (p.drinks || 0) + 1; }
   const worth = worthOf(p, d) + needWorth(p, a.need, pre);
   o.vexp = o.why.reduce((s, x) => s + (x.kind === 'chem' || x.kind === 'need' ? x.v : 0), 0);
-  learn(p, o, o.keys, o.pred, d, worth);
+  const lesson = learn(p, o, o.keys, o.pred, d, worth);
   T.sat = 1; p.sated.add(a.key);
   // progress
   const pj = PROJECTS[p.proj.id]; let mile = 0;
@@ -489,7 +505,7 @@ function doSolo(p, o, info) {
   if (o.id === 'sleep') { p.asleep = true; p.until = t + Math.round(clamp(14 + p.need.sleep * 22 - Math.max(0, felt(p, 2)) * 7, 12, 34)); p.sleepQ = 1 - .3 * clamp(p.buzz || 0, 0, 1) - .3 * Math.max(0, felt(p, 2)); }
   if (guilt > .3) event(w, { kind: 'slip', who: [p.id], act: o.id, belief: o.st.topCon, weight: guilt * .8, seen: [p.id, ...others.map(q => q.id)], at: p.at, dull: guilt < .4 });
   p.log.push({ t, id: o.id, at: p.at });
-  return { type: 'did', p, o, d, pre, post: feltAll(p), first, guilt, note, mile, others, worth, mem: m, info };
+  return { type: 'did', p, o, d, pre, post: feltAll(p), first, guilt, note, mile, others, worth, mem: m, info, lesson };
 }
 function needWorth(p, need, pre) { void pre; if (!need) return 0; let v = 0; for (const n in need) if (need[n] < 0) v += p.w.k.need[n] * .25 * -need[n]; return v; }
 
@@ -524,7 +540,7 @@ function doSocial(p, o, yes, info, r) {
   ep[4] += .06 * o.st.pro - .24 * gp; eq[4] += .06 * stq.pro - .24 * gq; ep[2] += .08 * gp; eq[2] += .08 * gq;
   const d = push(p, ep), dq = push(q, eq), worth = worthOf(p, d), wq = worthOf(q, dq);
   o.vexp = o.why.reduce((s, x) => s + (x.kind === 'chem' ? x.v : 0), 0); const exQ = r ? r.v * .6 : 0;
-  learn(p, o, kp, o.pred, d, worth); learn(q, { vexp: exQ }, kq, r ? r.pred : a.b, dq, wq);
+  const lesson = learn(p, o, kp, o.pred, d, worth), lessonQ = learn(q, { vexp: exQ }, kq, r ? r.pred : a.b, dq, wq);
   const heat = yes ? (a.heat || 0) : 0, bet = (p.d.spouse && p.d.spouse !== q.id) || (q.d.spouse && q.d.spouse !== p.id);
   const m = remember(p, { kind: 'social', act: o.id, who: q.id, me: 1, yes, d, worth, first: met && yes, guilt: gp, extra: heat * .8 + gp * .4, topic: note.topic, about: note.news?.id });
   const mq2 = remember(q, { kind: 'social', act: o.id, who: p.id, me: 0, yes, d: dq, worth: wq, first: met && yes, guilt: gq, extra: heat * .8 + gq * .4, topic: note.topic, about: note.news?.id });
@@ -537,7 +553,7 @@ function doSocial(p, o, yes, info, r) {
     event(w, { kind: heat ? 'heat' : 'fight', who: [p.id, q.id], act: o.id, heat, bet: !!bet, first: met, weight: heat ? .45 + heat * .4 + (bet ? .5 : 0) : .5, dull: p.d.spouse === q.id && heat > 0, seen: [p.id, q.id, ...(isBed(o.id) ? [] : others.map(x => x.id))], at: p.at });
   }
   p.log.push({ t, id: o.id, at: p.at, to: q.id, yes }); q.log.push({ t, id: o.id, at: q.at, from: p.id, yes });
-  return { type: 'social', p, q, o, yes, d, dq, pre, preQ, post: feltAll(p), postQ: feltAll(q), note, others, guilt: gp, guiltQ: gq, first: met && yes, worth, worthQ: wq, mem: m, memQ: mq2, info, heat, bet };
+  return { type: 'social', p, q, o, yes, d, dq, pre, preQ, post: feltAll(p), postQ: feltAll(q), note, others, guilt: gp, guiltQ: gq, first: met && yes, worth, worthQ: wq, mem: m, memQ: mq2, info, heat, bet, lesson, lessonQ };
 }
 // people bring up who they are; the other person hears it through how close they feel
 function topic(p, q, ep, eq, note) {
@@ -558,7 +574,7 @@ export function answer(q, o, t) {
   if (o.a.heat && !oriented(q, p) && o.id !== 'hold') return { r, yes: false, p: 0, v: -1 };
   if (o.a.heat) need += .1 + .12 * o.a.heat - lust(q, p) * .35;
   if (isBed(o.id)) need += .12 - .2 * closeness(q, p);
-  if (o.id === 'invite') need += q.plans.some(x => dayOf(x.t) === dayOf(o.when)) ? 9 : q.d.job && isWorkday(q, t) && q.d.job.h[1] > hourOf(o.when) ? 9 : 0;
+  if (o.id === 'invite') need += -.13 + (q.plans.some(x => dayOf(x.t) === dayOf(o.when)) ? 9 : q.d.job && isWorkday(q, t) && q.d.job.h[1] > hourOf(o.when) ? 9 : 0);
   const b = brake(q, r), stop = b.stop > .02 && rnd(q.w.seed, t, q.i, 'abrake') < b.stop * .8;
   const pr = sig((r.v - need) * 11);
   return { r, yes: u < pr && !stop, p: pr * (1 - b.stop * .8), v: r.v - need, stopped: stop && u < pr ? b.belief : null };
@@ -583,6 +599,7 @@ function bodyTick(p) {
   }
   p.need.desire = clamp(p.need.desire + .0021, 0, 1); p.buzz = (p.buzz || 0) * .93; p.groggy = (p.groggy || 0) * .9;
   if (t % 4 === 0) {
+    p.topPull = 0; for (const key in p.tr) if (key[0] === 'w' && p.tr[key].pull > p.topPull) p.topPull = p.tr[key].pull;
     for (const key in p.tr) {
       const T = p.tr[key]; T.pull *= Math.pow(.5, 4 / k.pullHalf); const f = Math.pow(.5, 4 / k.relHalf); for (let c = 0; c < 6; c++) T.rel[c] *= f; T.hurt *= .9975; if (T.hear) T.hear *= .9985;
     }
@@ -595,6 +612,12 @@ function bodyTick(p) {
 const RESTS = {}; for (const id in J) RESTS[J[id].key] = Math.pow(.5, 1 / (J[id].rest || 1));
 const SOCHALF = { bed: .982, bedLead: .982, bedYield: .982, invite: .985, compliment: .985, confide: .985, confront: .988, kiss: .985, flirt: .97, chat: .93, joke: .92, decide: .96, defer: .96, text: .96, hold: .96, comfort: .97, gossip: .95, apologise: .97 };
 
+// how far a person's own memories, and what close people say, back a belief
+function support(p, id) {
+  const B = BELIEFS[id].about; let ev = 0, n = 0;
+  for (const key in B) { n += Math.abs(B[key]); const T = p.tr[key]; if (T) ev += B[key] * (T.n / (T.n + 9)) * clamp(T.worth * 1.5 + T.pull * 1.1 - T.hurt - .2, -.8, 1) + B[key] * (T.hear || 0); }
+  return n ? ev / n : 0;
+}
 // at night the day's memories are distilled into beliefs
 function night(p, out) {
   const w = p.w, day = dayOf(w.t), ch = [];
@@ -620,7 +643,7 @@ function night(p, out) {
   if (!w.k.mods.noIdentity) for (const { id, a } of ids) {
     if (a < .36) continue; const has = IDENTITIES[id].has;
     for (const b in has) { if (BELIEFS[b].fact) continue; const lim = a * .5, cur = p.b[b]; if (cur && cur.s >= lim) continue;
-      if (cur) cur.s = Math.min(lim, cur.s + .035 * a * a); else { p.leans ||= {}; p.leans[b] = (p.leans[b] || 0) + a * a * .09; if (p.leans[b] > .32) { p.b[b] = { s: .14, from: 'identity', ident: id, day, start: .14 }; ch.push({ id: b, kind: 'pulled', ident: id }); } } }
+      if (cur) cur.s = Math.min(lim, cur.s + .035 * a * a); else { p.leans ||= {}; p.leans[b] = (p.leans[b] || 0) + a * a * .09 * clamp(.55 + 3 * support(p, b), 0, 1.8); if (p.leans[b] > .32) { p.b[b] = { s: .14, from: 'identity', ident: id, day, start: .14 }; ch.push({ id: b, kind: 'pulled', ident: id }); } } }
   }
   fresh(p);
   const after = identities(p); const top = after[0]; if (p.idHist.length) { const was = p.idHist[p.idHist.length - 1]; for (const x of after) { const o = was.find(y => y.id === x.id); if (o && o.a < .42 && x.a >= .42 && !(p.became ||= {})[x.id]) { p.became[x.id] = day; ch.push({ kind: 'became', ident: x.id }); } } } void top;

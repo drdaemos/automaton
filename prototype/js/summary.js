@@ -10,8 +10,14 @@ export function summary(w) {
   }
   return { days: w.days, people, events: w.events.filter(e => !e.dull).map(e => ({ kind: e.kind, who: e.who, act: e.act, heat: e.heat, bet: e.bet, first: e.first, mile: e.mile, belief: e.belief, at: e.at, t: e.t, weight: e.weight, seen: e.seen })) };
 }
-const HN = { 'a:coffee': 'coffees', 'a:drink': 'drinks', 'a:slots': 'goes on the machine', 'a:scroll': 'hours on the phone' };
+const HN = { 'a:coffee': 'coffees', 'a:drink': 'drinks', 'a:slots': 'goes on the machine', 'a:scroll': 'times on the phone' };
 // habits that grew: used a lot more than at the start, and wanted
 export const grew = s => Object.keys(HN).filter(k => s.hab[k][1] >= 1.6 && s.hab[k][1] > s.hab[k][0] * 1.4).map(k => ({ k, name: HN[k], from: s.hab[k][0], to: s.hab[k][1] }));
 export function firstSplit(a, b) { for (let i = 0; i < Math.max(a.log.length, b.log.length); i++) if (a.log[i] !== b.log[i]) return Math.floor(parseInt(a.log[i] || b.log[i]) / TPD); return -1; }
 void dayOf;
+// What one person's month came to, small enough to count over many months.
+export function oneMonth(w, who) {
+  const s = summary(w), p = s.people[who], love = new Set();
+  for (const x of s.events) if (x.kind === 'heat' && x.who.includes(who) && x.heat > .5) love.add(x.who.find(y => y !== who));
+  return { grew: grew(p).map(x => x.k), gained: Object.keys(p.b).filter(b => p.b[b].from !== 'preset'), lost: Object.keys(w.by[who].d.b).filter(b => !p.b[b]), done: !!p.done, employed: p.job, love: [...love] };
+}
