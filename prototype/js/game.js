@@ -26,12 +26,17 @@ function choose(seed) {
 }
 
 // ================================================================= running
+// the same month without the player, on a worker of its own; anything it was still busy with is dropped
+function twin(days) {
+  worker?.terminate(); worker = null;
+  try { worker = new Worker(new URL('./twin.js', import.meta.url), { type: 'module' }); worker.onmessage = onTwin; worker.onerror = () => { worker = null; if (G?.waitTwin) { G.waitTwin = false; ending(); } if (G?.many) runMany(G.who); }; worker.postMessage({ job: 'twin', seed: G.seed, days }); } catch { /* the ending computes it itself */ }
+}
 function start(seed, who, log, saved) {
   stop(); resetUsed(); app.innerHTML = `<p id="boot">${log.length ? 'Remembering where you were…' : 'Waking the town…'}</p>`;
   setTimeout(() => {
     const w = makeWorld(seed, { days: 28 }); G = { seed, who, w, me: w.by[who], log: [], idx: 0, gen: null, speed: saved?.speed || 1, beat: 0, lastAsk: -9, eve: -1, pushes: log.length, seenAt: {}, diary: [], xray: false, twin: null, queue: null, timer: 0, tab: null, shown: null, startB: null };
     G.gen = run(w, who); G.startB = Object.fromEntries(Object.entries(G.me.b).map(([k, v]) => [k, v.s])); G.start0 = feltAll(G.me);
-    worker = null; try { worker = new Worker(new URL('./twin.js', import.meta.url), { type: 'module' }); worker.onmessage = onTwin; worker.onerror = () => { worker = null; if (G?.waitTwin) { G.waitTwin = false; ending(); } if (G?.many) runMany(G.who); }; worker.postMessage({ job: 'twin', seed, days: 28 }); } catch { /* the ending computes it itself */ }
+    twin(28);
     layout(); let ev = G.gen.next();
     if (saved) { // replay every choice up to the saved morning
       const map = new Map(log.map(x => [x.i, x.c])); G.log = log.slice(); G.speed = saved.speed || 1;
@@ -191,7 +196,7 @@ function showSaw(e) { const b = e.beat; paint(); $('.oth').innerHTML = [b.p, b.q
 // ---- the second layer: two people, five minutes at a time ---------------
 // which scenes are worth slowing down for: there is room for a few a day
 function closeUp(s, e) {
-  const me = G.me, q = s.a === me ? s.b : s.a, T = me.tr['w:' + q.id], h = hourOf(G.w.t), day = dayOf(G.w.t); if (G.fullDay !== day) { G.fullDay = day; G.fulls = 0; }
+  const me = G.me, q = s.a === me ? s.b : s.a, T = me.tr['w:' + q.id], h = hourOf(G.w.t), day = dayOf(G.w.t); if (G.fullDay !== day) { G.fullDay = day; G.fulls = G.sa = 0; }
   let v = { date: .8, bed: .8, bedLead: .9, bedYield: .9, kiss: .8, uup: 1, confront: 1, threat: 1, bedtime: .6, flirt: .6, hold: .6, confide: .6, askdance: .7, round: .3, apologise: .6 }[s.open] ?? .15;
   if (G.pushed) v += .6; if (s.first) v += .25; v += Math.min(.4, T.pull * .8) + Math.min(.3, T.hurt); if (h >= 18 || h < 4) v += .25; if (me.d.spouse === q.id) v -= .15 * Math.min(3, G.sawSpouse || 0);
   void e; return v > [.45, .6, .95, 1.35][Math.min(3, G.fulls)];
@@ -214,7 +219,7 @@ function sceneStage(o = {}) {
   const mm = Object.assign(o.mood || nv(me), { gx: 1 }), mq = Object.assign(o.moodQ || nv(q), { gx: -1 }); for (const m of [mm, mq]) { m.blush = Math.max(m.blush, v.heat * .8 - .15); if (v.near > .9 && v.heat > .75 && !bed) m.closed = 1; }
   if (bed) { cast.innerHTML = `<div class="bedwrap">${bedView(me.id, q.id, mm, mq, v.near)}</div>`; return; }
   let f = $('.fig.me', cast); if (!f || !$('.fig.co', cast)) { cast.innerHTML = `<div class="fig me"><svg viewBox="0 0 200 240"><g class="halo" transform="translate(100 94)"></g><g class="breathe mine"></g></svg></div><div class="oth"></div><div class="fig co"><svg viewBox="0 0 200 240"><g class="breathe its"></g></svg></div>`; f = $('.fig.me', cast); $('.halo', f).innerHTML = halo(G.hv, 104); }
-  const g = $('.fig.co', cast), n = v.near, w2 = $('.stage').clientWidth > 700 ? 1 : .72; f.style.left = 50 - (23 - n * 13) * (w2 < 1 ? 1.05 : .9) + '%'; g.style.left = 50 + (25 - n * 14) * (w2 < 1 ? 1.05 : .9) + '%'; f.style.setProperty('--tilt', n * 5 + 'deg'); g.style.setProperty('--tilt', -n * 5 + 'deg'); f.classList.toggle('dance', v.pose === 'dance'); g.classList.toggle('dance', v.pose === 'dance');
+  const g = $('.fig.co', cast), n = v.near, w2 = $('.stage').clientWidth > 700 ? 1 : .72; f.style.left = 50 - (24 - n * 8) * (w2 < 1 ? 1.05 : .9) + '%'; g.style.left = 50 + (26 - n * 8) * (w2 < 1 ? 1.05 : .9) + '%'; f.style.setProperty('--tilt', n * 5 + 'deg'); g.style.setProperty('--tilt', -n * 5 + 'deg'); f.classList.toggle('dance', v.pose === 'dance'); g.classList.toggle('dance', v.pose === 'dance');
   $('.mine', f).innerHTML = head(me.id, mm); $('.its', g).innerHTML = (G.xray ? `<g transform="translate(100 94)">${halo(feltAll(q), 96, { ring: false })}</g>` : '') + head(q.id, mq);
 }
 function sceneText(clue) {
@@ -226,10 +231,10 @@ function sceneTurn(e) {
   if (e.balked) return askMove(e); if (G.stepIn) { G.stepIn = false; zoom(); return askMove(e); }
   if (!c.full) { if (!c.quiet && ZOOM[e.leaning.id] && G.fulls < 4) zoom(); else return decide(null); }
   const gap = c.seen - c.asked2, L2 = e.list, a = e.leaning, near = L2.slice(0, 7).filter(o => o.v > a.v - .3); let s2 = charge(a) * .8; if (e.held) s2 = Math.max(s2, charge(e.held.o) + .3); s2 += Math.max(0, ...near.filter(o => o !== a).map(charge)) * .5; s2 += Math.min(.5, (c.asked2 === undefined ? 3 : gap) * .1);
-  if ((c.asked2 === undefined ? c.seen >= 1 : gap >= 3) && s2 > (c.asks || 0) * .07 + .72) return askMove(e); return decide(null);
+  if ((c.asked2 === undefined ? c.seen >= 1 : gap >= 2) && s2 > (c.asks || 0) * .07 + .5 + (G.sa || 0) * .08) return askMove(e); return decide(null);
 }
 function askMove(e) {
-  const c = G.sc, me = G.me, n = me.d.name, pr = pron(me); c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.lastAsk = G.beat; G.lastE = e; sceneStage(); if (e.held && charge(e.held.o) < .15) e.held = null;
+  const c = G.sc, me = G.me, n = me.d.name, pr = pron(me); c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.sa = (G.sa || 0) + 1; G.lastAsk = G.beat; G.lastE = e; sceneStage(); if (e.held && charge(e.held.o) < .15) e.held = null;
   const list = [e.leaning]; if (e.balked) list.push(e.balked.o); if (e.held) list.push(e.held.o); const uniq = list.filter((o, i) => list.findIndex(x => x.key === o.key) === i), cats = {}; for (const o of uniq) cats[o.a.cat] = 1;
   for (const o of e.list.slice().sort((x, y) => y.v + charge(y) * .5 - x.v - charge(x) * .5)) { if (uniq.length >= (innerHeight < 900 && innerWidth < 900 ? 3 : 4)) break; if (uniq.some(x => x.key === o.key) || o.id === 'leave' || (cats[o.a.cat] || 0) >= 1 && uniq.length < 3 || (cats[o.a.cat] || 0) >= 2 || o.v < -.35) continue; uniq.push(o); cats[o.a.cat] = (cats[o.a.cat] || 0) + 1; }
   e.show = uniq; const last = c.lines[c.lines.length - 1]; let h = `What does ${n} do?`, s2 = tellClue(c.q, c.s, me);
@@ -247,7 +252,7 @@ function renderMoves() {
 function sceneAsked(e) {
   const c = G.sc, k = e.from.id + e.o.id; if (!c.full && !c.quiet && ZOOM[e.o.id] && G.fulls < 4) zoom(); const ch = Math.min(1, e.o.a.bold * 1.3 + (e.o.a.heat || 0) * .35), day = dayOf(e.t), seen = (G.askedM ||= {})[k];
   const must = ['further', 'gonight', 'pill', 'toilet', 'handover', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
-  if (!c.full) zoom(); G.askedM[k] = day; c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; sceneStage(); askAnswer(e, true);
+  if (!c.full) zoom(); G.askedM[k] = day; c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.sa = (G.sa || 0) + 1; sceneStage(); askAnswer(e, true);
 }
 function sceneBeat(e) {
   const c = G.sc, me = G.me, mine = e.p === me; if (!c) return next(); G.ht = mine ? e.post : e.postQ; const big = ZOOM[e.o.id] && (e.yes || e.o.a.bold > .5);
@@ -400,21 +405,22 @@ function ending() {
   ${rip.length ? `<div class="band" style="background:var(--up)"><div><h2>What you did to other people</h2><p class="dim">You only ever spoke to ${N}. It travelled.</p><div style="margin-top:12px">${rip.slice(0, 6).map(r => `<div class="sec">${fs([r[0]])}<span>${esc(r[1])}<small>${esc(r[2])}</small></span></div>`).join('')}</div></div></div>` : ''}
   ${secrets.length ? `<div class="band"><div><h2>What ${N} never found out</h2><div style="margin-top:12px">${secrets.map(({ e, n }) => `<div class="sec">${fs(e.who)}<span>${esc(newsLine(e, w))}<small>Day ${dayOf(e.t) + 1}${n > 1 ? `, and ${n - 1} more ${n === 2 ? 'time' : 'times'}` : ''}</small></span></div>`).join('')}</div></div></div>` : ''}
   <div class="band"><div><h2>What ${N} will remember</h2><div style="margin-top:12px">${remembers(me).map(m => `<div class="sec">${m.who ? fs([m.who]) : '<span></span>'}<span>${esc(cap(memLine(me, m)))}${m.who && !['leak', 'hurt'].includes(m.kind) ? ', ' + nm(m.who) : ''}<small>Day ${m.day + 1}, ${esc(placeName(m.at === 'home' ? homeOf(me) : m.at, me))}</small></span></div>`).join('')}</div></div></div>
-  <div class="band" style="background:var(--up)" id="many"><div><h2>How likely was this?</h2><p class="dim">The same ${N} in 24 other months, each with different luck and nobody pushing. This runs live on your device.</p><div id="mres"></div><button class="ghost" id="runmany" style="margin-top:14px">Run 24 other months</button></div></div>
+  <div class="band" style="background:var(--up)" id="many"><div><h2>How likely was this?</h2><p class="dim">The same ${N} in 12 other months, each with different luck and nobody pushing. This runs live on your device.</p><div id="mres"></div><button class="ghost" id="runmany" style="margin-top:14px">Run 12 other months</button></div></div>
   <div class="band"><div><button class="solid" id="more">Live 14 more days</button><button class="ghost" id="same" style="margin-top:10px">Be someone else in this town</button><button class="ghost" id="other" style="margin-top:10px">Go to another town</button></div></div></div>`;
-  app.onclick = e => { const b2 = e.target.closest('button'); if (!b2) return; if (b2.id === 'more') { layout(); G.bg = ''; const wk = G.w.days; void wk; worker?.postMessage({ job: 'twin', seed: G.seed, days: G.w.days + 14 }); return handle(G.gen.next(14)); } if (b2.id === 'same') { const s = G.seed; store.del(); return choose(s); } if (b2.id === 'other') { store.del(); return choose(); } if (b2.id === 'runmany') { b2.remove(); G.many = []; G.mine = { gained: gained(a), lost: lost(a), grew: grew(a).map(x => x.k), done: !!a.done, love: [...new Set(A.events.filter(x => x.kind === 'heat' && x.heat > .5 && x.who.includes(id)).map(x => x.who.find(y => y !== id)))] }; $('#mres').innerHTML = '<p style="margin-top:12px">Living month 1 of 24…</p>'; runMany(id); } };
+  app.onclick = e => { const b2 = e.target.closest('button'); if (!b2) return; if (b2.id === 'more') { layout(); G.bg = ''; G.many = null; twin(G.w.days + 14); return handle(G.gen.next(14)); } if (b2.id === 'same') { const s = G.seed; store.del(); return choose(s); } if (b2.id === 'other') { store.del(); return choose(); } if (b2.id === 'runmany') { b2.remove(); G.many = []; G.mine = { gained: gained(a), lost: lost(a), grew: grew(a).map(x => x.k), done: !!a.done, love: [...new Set(A.events.filter(x => x.kind === 'heat' && x.heat > .5 && x.who.includes(id)).map(x => x.who.find(y => y !== id)))] }; $('#mres').innerHTML = '<p style="margin-top:12px">Living month 1 of 24…</p>'; runMany(id); } };
 }
 const remembers = p => { const out = [], seen = new Set(); for (const m of p.mem.slice().sort((a, b) => b.inten - a.inten)) { const k = m.kind + (m.act || '') + (m.who || ''); if (seen.has(k) || !memLine(p, m) || seen.has('n' + m.who) && m.who && out.filter(x => x.who === m.who).length > 1) continue; seen.add(k); seen.add('n' + m.who); out.push(m); if (out.length >= 6) break; } return out.sort((a, b) => a.t - b.t); };
 const HAB = { 'a:coffee': 'A coffee habit took hold', 'a:drink': 'A drinking habit took hold', 'a:slots': 'The slot machine took hold', 'a:scroll': 'The phone took hold', 'a:smoke': 'Smoking took hold', 'a:weed': 'Weed took hold', 'a:line': 'Lines took hold', 'a:pill': 'Pills took hold', 'a:swipe': 'The app took hold' };
+const MANY = 12;
 function runMany(who) { // on a worker where there is one, otherwise a month at a time here
-  if (worker) return worker.postMessage({ job: 'many', seed: G.seed + 1, days: 28, who, n: 24 });
-  const g = G; let i = 0; const step = () => { if (G !== g) return; if (i >= 24) return manyIn({ over: true }); manyIn({ m: oneMonth(simulate((g.seed + 1) * 1000 + ++i, { days: 28 }), who) }); setTimeout(step, 30); }; setTimeout(step, 30);
+  if (worker) return worker.postMessage({ job: 'many', seed: G.seed + 1, days: 28, who, n: MANY });
+  const g = G; let i = 0; const step = () => { if (G !== g) return; if (i >= MANY) return manyIn({ over: true }); manyIn({ m: oneMonth(simulate((g.seed + 1) * 1000 + ++i, { days: 28 }), who) }); setTimeout(step, 30); }; setTimeout(step, 30);
 }
 function manyIn(d) {
   if (!G.many) return; if (!d.over) G.many.push(d.m); const M = G.many, n = M.length, me = G.mine, box = $('#mres'); if (!box || !n) return; const c = {}; const inc = (k, y) => { c[k] ||= { n: 0, y }; c[k].n++; };
   for (const m of M) { for (const g of m.grew) inc(HAB[g], me.grew.includes(g)); for (const b of m.gained) inc(`Came to believe “${BELIEFS[b].t}”`, me.gained.includes(b)); for (const b of m.lost) inc(`Stopped believing “${BELIEFS[b].t}”`, me.lost.includes(b)); for (const l of m.love) inc(`Kissed ${PEOPLE.find(p => p.id === l).name}`, me.love.includes(l)); if (m.done) inc(cap(PROJECTS[G.me.proj.id].t), me.done); if (!m.employed) inc('Lost the job', !G.me.job.on); }
   const add = (k, on) => { if (on && !c[k]) c[k] = { n: 0, y: true }; }; for (const g of me.grew) add(HAB[g], 1); for (const b of me.gained) add(`Came to believe “${BELIEFS[b].t}”`, 1); for (const l of me.love) add(`Kissed ${PEOPLE.find(p => p.id === l).name}`, 1); if (me.done) add(cap(PROJECTS[G.me.proj.id].t), 1);
-  box.innerHTML = `<p class="dim" style="margin:12px 0 8px">${d.over ? 'Yellow: it also happened in your month.' : `Living month ${Math.min(24, n + 1)} of 24…`}</p>` + Object.entries(c).sort((a, b) => (b[1].y ? 1 : 0) - (a[1].y ? 1 : 0) || b[1].n - a[1].n).slice(0, 14).map(([k, v]) => `<div class="freq ${v.y ? 'you' : ''}">${esc(k)}<span>${v.n} of ${n}</span>${meter(v.n / n)}</div>`).join('');
+  box.innerHTML = `<p class="dim" style="margin:12px 0 8px">${d.over ? 'Yellow: it also happened in your month.' : `Living month ${Math.min(MANY, n + 1)} of ${MANY}…`}</p>` + Object.entries(c).sort((a, b) => (b[1].y ? 1 : 0) - (a[1].y ? 1 : 0) || b[1].n - a[1].n).slice(0, 14).map(([k, v]) => `<div class="freq ${v.y ? 'you' : ''}">${esc(k)}<span>${v.n} of ${n}</span>${meter(v.n / n)}</div>`).join('');
 }
 
 window.__m = { get G() { return G; }, start, choose, ending };

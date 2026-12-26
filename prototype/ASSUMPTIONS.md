@@ -16,33 +16,43 @@ Autonomous characters; bodily needs; six chemicals (dopamine, endorphins, noradr
 - **Serotonin** stands for patience and for reward from long projects.
 - **Attraction** = a random spark per pair + learned pull + bodily need.
 - **Giving up control** calms only with trust, and how much depends on taste.
-- **You** are a voice that can push. The person can refuse.
+
+- **Shared moments** run in five-minute steps. The moment has a state: closeness, warmth, honesty, tension, and who is steering. Each step, one person picks a small move with the same rules as any other choice, and the other answers.
+- **Sleep**: everyone has their own clock. Noise, nerves and company hide tiredness. A tense or wound-up person lies awake.
+- **Secrets** come out when a conversation is honest enough. Whoever heard one can pass it on.
+- **Jealousy**: people who keep ending up in bed together notice a night away, may ask, and may get a lie.
+- **You** are a voice that can push. The person can refuse. A push cannot turn a clear no to sex into a yes, and nobody goes further when very drunk.
 
 ## Written by hand
 
-The people, their starting beliefs and temperaments, the activities with their average effects, the wording, one flood and one power cut. No outcome is written: nothing in the code says who drinks, falls for whom or changes their mind.
+The 16 people, their secrets, starting beliefs and temperaments, the places, 50 solo activities and 90 small moves with their average effects, the wording, one flood and one power cut. No outcome is written: nothing in the code says who drinks, falls for whom, tells a secret or changes their mind.
+
+The sentences are written in advance and picked to fit the state of the moment and the move before it. They describe a choice that was already made. They never influence it.
 
 ## What the runs showed
 
-48 months, nobody pushing, 12 people each. "Habit" means the use of something rose well above where it began.
+48 months for each row, nobody pushing, 16 people each. "Habit" means the use of something rose well above where it began.
 
-| Rules | Drinking habits per month | Coffee habits | Slot machine habits |
-|---|---|---|---|
-| All rules | 1.67 | 2.50 | 0.35 |
-| Body does not get used to things | 0.21 | 0.94 | 0.06 |
-| No wanting | 0.67 | 2.54 | 0 |
-| No beliefs from memory | 1.10 | 0.79 | 0.21 |
-| No identity pull | 1.75 | 2.38 | 0.27 |
-| No inhibition | 1.48 | 2.65 | 0.19 |
+| Rules | Drinking habits per month | Coffee | Smoking | Phone | Slot machine |
+|---|---|---|---|---|---|
+| All rules | 3.00 | 2.33 | 4.46 | 5.69 | 0.71 |
+| Body does not get used to things | 0.50 | 0.81 | 4.27 | 9.77 | 0.42 |
+| No wanting | 0.92 | 2.71 | 1.46 | 1.10 | 0 |
+| No beliefs from memory | 2.19 | 0.67 | 3.92 | 6.23 | 0.65 |
+| No identity pull | 3.08 | 2.08 | 4.23 | 5.96 | 0.85 |
+| No inhibition | 3.08 | 2.35 | 4.46 | 5.79 | 0.79 |
 
-- Drinking depends mostly on the body adapting and on wanting. Gambling needs wanting.
-- "I'm freest when someone else decides" formed about 0.35 times per month, so in roughly one town out of three. Without random taste it was 0.08.
-- Phone habits are the most common: 3.9 per month.
-- Inhibition and identity pull hardly change how many habits form. Inhibition mostly changes single moments.
+- Drinking depends mostly on the body adapting and on wanting. Smoking, phone and gambling depend on wanting.
+- "I'm freest when someone else decides" formed about 0.7 times per month among 16 people.
+- A month holds about 500 to 550 shared moments in the whole town, 6 steps each on average. About 20 to 40 of them end in sex.
 
 ## Weak spots
 
-- Temperament still decides a lot. Nadia, who is tense, developed a drinking habit in 75% of the months.
-- Some beliefs come almost every time: Sofia's "I'm better on my own" and Elias's "I keep my promises in love" appeared in nearly every month.
+- Inhibition and identity pull hardly change how many habits form. Inhibition mostly changes single moments.
+- Temperament still decides a lot. Some beliefs come almost every time: Sofia's "I'm better on my own" and Elias's "I keep my promises in love".
+- Some moves are rare without a push: pills, breaking in, lying to a lover, confessing an affair.
+- The club is thinly filled: about 3 of the 16 at eleven on a weekend night.
+- Conversations react to the previous step. They have no topic that carries through a whole evening.
+- Lines repeat within a month, mostly for everyday things such as eating and smoking.
 - The numbers were tuned by playing and reading runs. They are not taken from studies.
 - Every activity comes from a fixed list. People cannot invent new ones.

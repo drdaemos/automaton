@@ -1,0 +1,6 @@
+// lives whole months as each person and asks for every sentence the screen could need; prints broken ones. node lab/tellall.mjs seed
+import { makeWorld, run } from '../js/engine.js'; import { tell, tellMove, tellEnd, whereLine, dreamLine } from '../js/text.js'; import { PEOPLE } from '../js/content.js';
+let n = 0; const bad = new Map(), fam = {}, say = (f, tag) => { let t; try { t = f(); } catch (e) { t = 'CRASH ' + e.message; } n++; if (typeof t === 'string' && t) fam[t] = (fam[t] || 0) + 1; if (typeof t !== 'string' || /[{}\[\]]|undefined|NaN|CRASH|\s[.,]| {2}/.test(t)) bad.set(tag + ': ' + t, 1); };
+for (const p of PEOPLE) { const w = makeWorld(+process.argv[2] || 1), g = run(w, p.id); let r = g.next(); const me = w.by[p.id];
+  while (!r.done && r.value.type !== 'end') { const e = r.value; if (e.type === 'move') { say(() => tellMove(e, me), e.o.id); if (e.s.n === 1) say(() => whereLine(e.s, me) || '-', 'where'); } else if (e.type === 'sceneEnd') say(() => tellEnd(e), 'end'); else if (e.type === 'did') say(() => tell(e, me), e.o.id); else if (e.type === 'night' && e.dream) say(() => dreamLine(me, e.dream), 'dream'); r = g.next(null); } }
+console.log(n, 'lines,', bad.size, 'broken'); console.log([...bad.keys()].slice(0, 30).join('\n')); console.log(Object.entries(fam).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[1] + ' ' + x[0]).join('\n'));

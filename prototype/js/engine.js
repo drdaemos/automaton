@@ -268,7 +268,7 @@ export function weigh(p, o, t, asTarget) {
   if (need) for (const n in need) {
     const u = p.need[n], after = clamp(u + need[n], 0, 1);
     let x = k.need[n] * (u * u - after * after);
-    if (n === 'sleep' && need[n] < -.5) { const h = hourOf(t); const late = toBed(p, t); x *= h >= 5 && h < 9 ? .75 : h >= 9 && h < 18 ? .3 : late >= 0 ? 1.35 : late > -1.5 ? .7 : .35; }
+    if (n === 'sleep' && need[n] < -.5) { const h = hourOf(t); const late = toBed(p, t); x *= h >= 5 && h < 9 ? .75 : h >= 9 && h < 18 ? .3 : late >= 0 ? 1.35 : late > -1.5 ? .7 : .35; if (NIGHTOUT[p.at]) x *= 1 - clamp(.3 * Math.max(0, felt(p, 2)) + .06 * crowdAt(p) * NIGHTOUT[p.at], 0, .5); } // noise, nerves and company keep people from noticing how tired they are
     if (n === 'desire' && other) x *= clamp(.25 + lust(p, other) * 1.6, 0, 1.5);
     quick += add('need', x, n); v += x;
   }
@@ -312,9 +312,9 @@ export function weigh(p, o, t, asTarget) {
     if (a.crash) v += add('later', -.24 * a.crash * patience, null); if (a.q.law) v += add('law', -.13 * a.q.law * (1 + Math.max(0, felt(p, 2))), null);
     if (a.key === 'a:drink' && p.drinks > 2) v += add('later', -.05 * (p.drinks - 2) * patience, null);
     if (p.inBed && !BEDS[o.id]) v += add('trip', -.16, 'bed');
-    if (o.at !== p.at && NIGHTOUT[o.at] && (hourOf(t) >= 18 || hourOf(t) < 4)) { // in the evening you know who is out, and that is half the reason to go
+    if (NIGHTOUT[o.at] && (hourOf(t) >= 18 || hourOf(t) < 4)) { // in the evening you know who is out, and that is half the reason to go
       let best = null, sum = 0, bv = 0; for (const q of p.w.people) if (q !== p && q.at === o.at && !q.asleep) { const T = p.tr['w:' + q.id], x = Math.max(0, .5 * T.pull + .22 * Math.max(0, T.rel[5]) + .05 - .8 * T.hurt); sum += x; if (x > bv) { bv = x; best = q.id; } }
-      if (best) v += add('company', Math.min(.42, sum) * NIGHTOUT[o.at] * (p.b.alone ? .5 : 1), best);
+      if (best) v += add('company', Math.min(.4, sum) * NIGHTOUT[o.at] * (p.b.alone ? .5 : 1), best);
     }
     if (o.at !== p.at) v += add('trip', -.05 - .12 * Math.max(0, p.need.sleep - .5) - (hourOf(t) < 6 || hourOf(t) > 23 ? .12 : 0), o.at);
     if (!a.job && !a.need?.food && id0(o.id) && onShift(p, t)) v += add('duty', -.3, 'job');
@@ -332,7 +332,7 @@ export function weigh(p, o, t, asTarget) {
   }
   return { ...o, v, quick, why, pred, yes, st, keys };
 }
-const NIGHTOUT = { bar: .3, club: 1.3, boathouse: 1 };
+const NIGHTOUT = { bar: .3, club: 2.2, boathouse: 1 };
 const BEDS = { sleep: 1, scroll: 1, touchself: 1, sleeper: 1, swipe: 1 };
 const id0 = id => id !== 'coffee';
 const id2soft = id => id === 'apologise';
@@ -775,6 +775,7 @@ export function* run(w, playerId) {
       for (const p of w.people) bodyTick(p);
       if (h === 3.5) for (const p of w.people) { const out = []; night(p, out); for (const e of out) if (!me || p === me) yield e; }
       for (const p of w.people) { if (!p.avg) { p.avg = [0, 0, 0, 0, 0, 0]; p.avgN = 0; } if (!p.asleep) { for (let c = 0; c < 6; c++) p.avg[c] += felt(p, c); p.avgN++; } }
+      if (w.plans.length > 20) w.plans = w.plans.filter(x => !x.closed);
       for (const pl of w.plans) if (!pl.closed && t > pl.t + 4) {
         pl.closed = true; const [a, b] = pl.who.map(x => w.by[x]); const ha = pl.here?.includes(a.id), hb = pl.here?.includes(b.id);
         for (const [x, y, hx, hy] of [[a, b, ha, hb], [b, a, hb, ha]]) { x.plans = x.plans.filter(z => z !== pl); if (hx && !hy) { const d = push(x, [-.2, -.15, .2, -.12, -.25, -.2]); const T = tr(x, 'w:' + y.id); T.hurt = clamp(T.hurt + .3, 0, 1); T.asked++; remember(x, { kind: 'stood', who: y.id, d, extra: .7 }); if (!me || x === me) yield { type: 'stood', p: x, q: y, d }; } }

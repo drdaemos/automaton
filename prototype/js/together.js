@@ -16,13 +16,16 @@ export const priv = (w, s) => (s.at.startsWith('h:') || s.at === 'motel' || s.at
 export function startScene(w, a, b, at, o = {}) {
   const T = X.tr(a, 'w:' + b.id), U = X.tr(b, 'w:' + a.id), k = (X.closeness(a, b) + X.closeness(b, a)) / 2;
   const both = X.oriented(a, b) && X.oriented(b, a), l = both ? Math.max(0, Math.min(X.lust(a, b), X.lust(b, a)) * .6 + .2 * (X.lust(a, b) + X.lust(b, a)) / 2) : 0;
-  const s = { id: w.sceneN = (w.sceneN || 0) + 1, a, b, at, pose: o.bed ? 'bed' : poseAt(at), near: clamp(.08 + .22 * k + (o.bed ? .3 : 0) + (o.near || 0)), heat: clamp(l * .5 + (o.heat || 0)), depth: clamp(.08 + .4 * k), tense: clamp((T.hurt + U.hurt) * .35 + (o.tense || 0)), lead: o.lead || 0, warm: .2, warmH: 0,
+  const s = { id: w.sceneN = (w.sceneN || 0) + 1, a, b, at, pose: o.bed ? 'bed' : o.by === 'askdance' ? 'dance' : poseAt(at), near: clamp(.08 + .22 * k + (o.bed ? .3 : 0) + (o.near || 0)), heat: clamp(l * .5 + (o.heat || 0)), depth: clamp(.08 + .4 * k), tense: clamp((T.hurt + U.hurt) * .35 + (o.tense || 0)), lead: o.lead || 0, warm: .2, warmH: 0,
     n: 0, cnt: {}, start: w.t, skin: false, after: false, skinAt: 0, sum: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], worth: [0, 0], peak: null, last: null, date: !!o.date, out: [0, 0], open: o.by || 'chat', ids: [], places: [at], first: !(T.scenes) };
-  T.scenes = (T.scenes || 0) + 1; U.scenes = (U.scenes || 0) + 1; for (const p of [a, b]) { p.scene = s; p.until = 1e9; p.asleep = false; p.at = at; p.inBed = !!o.bed; }
+  s.lovers = lovers(a, b); T.scenes = (T.scenes || 0) + 1; U.scenes = (U.scenes || 0) + 1; for (const p of [a, b]) { p.scene = s; p.until = 1e9; p.asleep = false; p.at = at; p.inBed = !!o.bed; }
   a.act = { id: 'scene', a: { dur: 1, q: {} }, at, social: true, with: b.id, start: w.t }; b.act = { ...a.act, with: a.id };
   w.scenes.push(s); return s;
 }
-const spouseHiding = (p, q) => p.d.spouse === q.id && p.w.events.find(e => e.heat > .5 && e.bet && e.who.includes(p.id) && !e.who.includes(q.id) && !q.facts[e.id]);
+// two people who keep ending up in bed together have something to lie about, whatever they call it
+const nights = (p, q) => { let n = 0; for (const e of p.w.events) if (e.act === 'bed' && e.who.includes(p.id) && e.who.includes(q.id)) n++; return n; };
+const lovers = (p, q) => p.d.spouse === q.id || p.tr['w:' + q.id].hotYes > .3 && nights(p, q) > 1;
+const hides = (p, q) => p.w.events.find(e => e.heat > .5 && !e.dull && e.who.includes(p.id) && !e.who.includes(q.id) && !q.facts[e.id] && p.w.t - e.t < 1000) || null;
 const knowsAbout = (p, q, s) => { for (const id in p.facts) { const e = p.w.events[id]; if (e.who.includes(q.id) && !e.who.includes(p.id) && p.facts[id].via && p.facts[id].via !== q.id && !e.dull && e.kind !== 'mile' && !(p.aired ||= {})[id + q.id]) return e; } void s; return null; };
 
 // what the moment looks like to one of them
@@ -30,7 +33,7 @@ export function view(s, p) {
   const w = p.w, q = other(s, p), h = X.hourOf(w.t), T = p.tr['w:' + q.id], U = q.tr['w:' + p.id], fp = X.feltAll(p), fq = X.feltAll(q), known = X.closeness(p, q), pr = priv(w, s), told = (p.told ||= {})[q.id] || 0, sec = SECRETS[p.id]?.[told];
   return { near: s.near, heat: s.heat, depth: s.depth, tense: s.tense, lead: s.a === p ? s.lead : -s.lead, n: s.n, pose: s.pose, skin: s.skin, after: s.after, skinAt: s.skinAt, priv: pr, place: s.at === 'h:car' ? 'car' : s.at.startsWith('h:') ? 'home' : s.at, h, known, pull: T.pull, hurt: T.hurt, qhurt: U.hurt,
     p: { f: fp, need: p.need, drunk: X.drunk(p) }, q: { f: fq, need: q.need, drunk: X.drunk(q) }, qlow: fq[4] < -.12 || fq[3] < -.3 || fq[2] > .5, sober: (p.buzz || 0) < .8 && (q.buzz || 0) < .8,
-    did: id => (s.cnt[s.a.id + id] || 0) + (s.cnt[s.b.id + id] || 0) > 0, news: !!X.pickNews(p, q), secret: sec && sec.d <= s.depth ? sec : null, hiding: spouseHiding(p, q), asked: s.asked === q.id, suspect: p.d.spouse === q.id && q.lateOut === X.dayOf(w.t) - 1 && p.lateAsk !== X.dayOf(w.t), knows: knowsAbout(p, q, s),
+    did: id => (s.cnt[s.a.id + id] || 0) + (s.cnt[s.b.id + id] || 0) > 0, news: !!X.pickNews(p, q), secret: sec && sec.d <= s.depth ? sec : null, hiding: s.lovers && hides(p, q), asked: s.asked === q.id, suspect: s.lovers && q.lateOut === X.dayOf(w.t) - 1 && p.lateOut !== q.lateOut && (p.lateAsk ||= {})[q.id] !== X.dayOf(w.t), knows: knowsAbout(p, q, s),
     maker: p.b.making || ['album', 'show', 'record'].includes(p.proj.id), club: X.openAt('club', w.t) || X.openAt('club', w.t + 6), boat: X.openAt('boathouse', w.t) && (p.b.ownBed || p.b.ritual || p.b.letGo || (p.tr['a:boathouse']?.n > 0)), bedok: s.at !== 'h:car' && s.at !== 'boathouse', guest: ownsPlace(s.a, s.at) && ownsPlace(s.b, s.at) ? null : ownsPlace(q, s.at) ? p : q };
 }
 
@@ -46,6 +49,7 @@ export function moves(s, p, all) {
     if (n + m) add(-.17 * (n + m * .6), 'again'); if (s.last?.cat === a.cat && a.cat !== 'skin') add(a.cat === 'talk' ? -.03 : -.1, 'again');
     if (a.cat === 'fight' && a.hostile) add(.42 * (s.tense - .35) + .3 * T.hurt, 'moment'); else if (s.tense > .3 && id !== 'leave') add(-.22 * (s.tense - .3) * (id === 'sorry' || id === 'silence' || id === 'cry' ? -1.4 : 1), 'moment');
     if (a.heat > .25) add(.3 * s.heat * X.lust(p, q) + .1 * s.warmH, 'moment'); if (a.cat === 'power') add(.12 * Math.sign((a.q.lead || 0) - (a.q.yield || 0)) * v.lead, 'moment');
+    if (s.pose === 'dance') add(a.cat === 'dance' ? .12 : a.cat === 'talk' ? -.16 : 0, 'loud');
     if (a.cat === 'after') add(.16 + .1 * T.pull, 'moment'); if (id === 'confess' || id === 'deep' || id === 'dark') add(.2 * s.depth * (.4 + s.warm), 'moment');
     if (a.crash) add(-.2 * a.crash * clamp(.75 + .8 * X.felt(p, 4), .2, 1.4), 'later'); if (a.q.law) add(-.1 * a.q.law * (1 + Math.max(0, X.felt(p, 2))), 'law'); if (a.cost) add(-.7 * a.cost / (p.money + 12), 'money');
     if (id === 'leave') { r.why = []; r.v = 0; const o2 = s.outO?.[me]; if (o2) r.why = o2.why.filter(x => x.v > 0).slice(0); add(s.out[me] * .85 - .16 - (s.date ? .1 : 0) - .2 * s.warm + 0.017 * s.n + .25 * s.tense * (1 - T.pull) - (s.n < 2 ? .5 : 0) - (s.after ? .08 : .15 * s.heat) - (s.pose === 'bed' && (v.h >= 21 || v.h < 5) ? .22 : 0), 'moment'); }
@@ -73,7 +77,7 @@ function doMove(w, s, p, o, an) {
     if (id === 'gossip') { note.news = X.pickNews(p, q); if (note.news) X.know(q, note.news, p.id); }
     if (id === 'confess' && v0.secret) { const k = p.told[q.id] || 0; note.secret = v0.secret; p.told[q.id] = k + 1; const ev = (p.secretEv ||= {})[k] ||= X.event(w, { kind: 'secret', who: [p.id], idx: k, weight: v0.secret.w, seen: [p.id], at: s.at }); X.know(q, ev, null); ep[3] += .1; q.tr['w:' + p.id].rel[5] += .15; }
     if (id === 'comeclean' && v0.hiding) { note.about = v0.hiding; X.know(q, v0.hiding, p.id); }
-    if (id === 'askwhere') { s.asked = p.id; p.lateAsk = X.dayOf(t); } if (id === 'lie') s.asked = null;
+    if (id === 'askwhere') { s.asked = p.id; (p.lateAsk ||= {})[q.id] = X.dayOf(t); } if (id === 'lie') s.asked = null;
     if (id === 'heard') { const e = v0.knows, via = p.facts[e.id].via; note.about = e; (p.aired ||= {})[e.id + q.id] = 1; if (e.kind === 'secret' && via && via !== q.id) { note.leak = via; const L = X.tr(q, 'w:' + via); L.hurt = clamp(L.hurt + .3, 0, 1); X.remember(q, { kind: 'leak', who: via, about: e.id, d: [0, -.2, .3, -.2, -.3, -.3], extra: .5 }); } }
     if (id === 'sorry') { U.hurt *= .6; } if (a.hostile) { U.hurt = clamp(U.hurt + .06 * (a.s.tense || .1) * 3, 0, 1); T.hurt *= .85; } if (id === 'makeup') { T.hurt *= .6; U.hurt *= .6; }
     if (a.drink) for (const x of [p, q]) { x.buzz = clamp((x.buzz || 0) + .27, 0, 1.3); x.buzzTop = Math.max(x.buzzTop || 0, x.buzz); x.drinks = (x.drinks || 0) + 1; } if (a.key) for (const x of [p, q]) { x.today[a.key] = (x.today[a.key] || 0) + 1; x.count[a.key] = (x.count[a.key] || 0) + 1; } if (a.crash) for (const x of [p, q]) x.crash = (x.crash || 0) + a.crash; if (a.cost) p.money -= a.cost;
@@ -89,14 +93,14 @@ function doMove(w, s, p, o, an) {
   const S = a.s || {}, k = note.meh ? .4 : 1; if (yes) { s.near = clamp(s.near + (S.near || 0) * (S.near > 0 ? k : 1)); s.heat = clamp(s.heat + (S.heat || 0) * (S.heat > 0 ? k * (.5 + Math.max(0, Math.min(X.lust(p, q), X.lust(q, p)))) : 1)); s.depth = clamp(s.depth + (S.depth || 0) * k); s.tense = clamp(s.tense + (S.tense || 0)); s.lead = clamp(s.lead + (S.lead || 0) * (me ? -1 : 1), -1, 1); }
   else { s.near = clamp(s.near - .16 * a.bold * 1.5); s.heat *= 1 - .5 * a.bold; s.tense = clamp(s.tense + .22 * a.bold); }
   s.warm += ((yes ? note.meh ? .1 : 1 : -1) * (a.bold > .08 ? 1 : .5) - s.warm) * .22; if (a.heat) s.warmH += ((yes ? note.meh ? 0 : 1 : -1) - s.warmH) * .35;
-  if (yes && a.pose) s.pose = a.pose; if (id === 'tobed') for (const x of [p, q]) x.inBed = true; if (a.skin && yes) { s.skin = true; s.skinAt = s.n; s.places.push('night'); } if (id === 'stop' || a.calm) { s.skin = false; s.after = true; if (a.calm) s.sex = true; }
+  if (yes && a.pose) s.pose = a.pose; else if (s.pose === 'dance' && yes && (a.cat === 'use' || a.cat === 'talk')) s.pose = 'stand'; if (id === 'tobed') for (const x of [p, q]) x.inBed = true; if (a.skin && yes) { s.skin = true; s.skinAt = s.n; s.places.push('night'); } if (id === 'stop' || a.calm) { s.skin = false; s.after = true; if (a.calm) s.sex = true; }
   if (yes && a.to) { let to = a.to; if (to === 'mine') { to = X.bedPlace(p, q); if (to === 'h:car' && p.money > 60) { to = 'motel'; p.money -= 30; } } s.at = to; s.back = to === 'boathouse'; s.pose = poseAt(to); s.places.push(to); for (const x of [p, q]) x.at = to; note.to = to; if (to === 'boathouse' || to === 'club') { X.tr(p, 'a:' + to).n++; X.tr(q, 'a:' + to).n++; } }
   if (yes && a.stay) s.stay = true;
   const bet = (p.d.spouse && p.d.spouse !== q.id) || (q.d.spouse && q.d.spouse !== p.id);
   if ((heat > .55 && !(s.ev && s.ev.heat >= heat)) || id === 'shout' && yes && !s.evF) { const married = p.d.spouse === q.id, ev = X.event(w, { kind: heat ? 'heat' : 'fight', who: [p.id, q.id], act: id === 'further' ? 'bed' : id, heat, bet: !!bet, first, weight: heat ? .45 + heat * .4 + (bet ? .5 : 0) : .55, dull: married && heat > 0, seen: [p.id, q.id, ...(priv(w, s) ? [] : others.map(x => x.id))], at: s.at }); if (heat) s.ev = ev; else s.evF = ev; }
   const str = a.bold + (gp + gq) * .5 + (first ? .15 : 0) + (yes ? 0 : a.bold * .3); let mem = null, memQ = null;
   if (str > .5 || a.hostile || note.secret || note.about || a.calm) { const base = { kind: 'move', act: id, yes, first, extra: heat * .5 + (note.secret ? .7 : 0) + (a.calm ? .6 : 0), at: s.at }; mem = X.remember(p, { ...base, who: q.id, me: 1, d: d.map(x => x / un * .7), worth, guilt: gp }); memQ = X.remember(q, { ...base, who: p.id, me: 0, d: dq.map(x => x / un * .7), worth: wq, guilt: gq }); }
-  if (!s.peak || str > s.peak.str) s.peak = { str, id, yes, by: p.id }; s.last = { id, cat: a.cat, p, yes };
+  if (!s.peak || str > s.peak.str) s.peak = { str, id, yes, by: p.id }; s.prev = s.last; s.last = { id, cat: a.cat, p, yes };
   s.heat *= .97; s.tense *= .96; s.n++;
   return { type: 'move', s, p, q, o, yes, d, dq, pre, preQ, post: X.feltAll(p), postQ: X.feltAll(q), note, others, guilt: gp, guiltQ: gq, first, worth, worthQ: wq, heat, bet, lesson, lessonQ, an, mem, memQ, min: (s.n - 1) % 3 * 5, view: { near: s.near, heat: s.heat, depth: s.depth, tense: s.tense, lead: s.lead, skin: s.skin, after: s.after, pose: s.pose, at: s.at } };
 }
