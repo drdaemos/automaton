@@ -1,32 +1,33 @@
 // The playable layer. It reads the simulation and shows it. The only thing it
 // ever sends back is "push this option" or "answer yes / no".
+import { MOVES } from './moves.js';
 import { makeWorld, run, simulate, dayOf, hourOf, dowOf, feltAll, felt, identities, rank, comply, brake, homeOf, lust, drunk, isBed, TPD, alignment } from './engine.js';
 import { PEOPLE, BELIEFS, IDENTITIES, PROJECTS, PLACES, SOLO, SOCIAL } from './content.js';
-import { head, mood, halo, portrait, COLS, ORDER } from './faces.js';
-import { scene, town, TOWN_AT } from './scenes.js';
-import { label, offer, whyText, whyOne, tell, inside, clock, DOW, changeLine, relWords, memLine, keyName, placeName, newsLine, fill, pron, DONE, lessonLine, shortLine } from './text.js';
+import { head, mood, halo, portrait, bedView, COLS, ORDER } from './faces.js';
+import { scene, town, TOWN_AT, HOME_AT } from './scenes.js';
+import { label, offer, whyText, whyOne, tell, inside, clock, DOW, changeLine, relWords, memLine, keyName, placeName, newsLine, fill, pron, DONE, lessonLine, shortLine, tellMove, tellEnd, tellClue, whereLine, insideMove, sceneShort, dreamLine, afterLine, resetUsed } from './text.js';
 import { oneMonth, summary, grew, firstSplit } from './summary.js';
 
-const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow1';
+const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow2';
 const cap = s => s[0].toUpperCase() + s.slice(1), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CNAME = ['Dopamine', 'Endorphins', 'Noradrenaline', 'GABA', 'Serotonin', 'Oxytocin'], CQ = ['What matters right now?', 'How good does this feel?', 'How alert do I need to be?', 'Can I let go?', 'Am I doing OK, can I wait?', 'Who do I feel close to?'];
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, set(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)); } catch { /* private mode */ } }, del() { try { localStorage.removeItem(SAVE); } catch { /* same */ } } };
 let G = null, worker = null;
 
 // ================================================================= choosing
-const FIRST = ['nadia', 'ben', 'elias', 'iris', 'tom', 'sofia', 'marcus', 'kit', 'lena', 'dev', 'june', 'ruth'];
-const POSTER = { nadia: '#d8553f', ben: '#e2b13c', elias: '#2c6d86', iris: '#d98a4f', tom: '#c9b28b', sofia: '#2f7a5c', marcus: '#8f4e31', kit: '#e9b7a9', lena: '#7a2f3d', dev: '#2c6d72', june: '#9fb9bf', ruth: '#45866c' };
+const FIRST = ['nadia', 'jonas', 'priya', 'ben', 'elias', 'iris', 'vera', 'tom', 'oskar', 'sofia', 'marcus', 'kit', 'lena', 'dev', 'june', 'ruth'];
+const POSTER = { nadia: '#d8553f', ben: '#e2b13c', elias: '#2c6d86', iris: '#d98a4f', tom: '#c9b28b', sofia: '#2f7a5c', marcus: '#8f4e31', kit: '#e9b7a9', lena: '#7a2f3d', dev: '#2c6d72', june: '#9fb9bf', ruth: '#45866c', vera: '#c98f8a', jonas: '#3f8f7a', priya: '#c9b48a', oskar: '#4d7384' };
 function choose(seed) {
   stop(); seed = seed || 1 + Math.floor(Math.random() * 9999); const s = store.get();
-  app.innerHTML = `<div class="choose"><div class="sky">${town(19.6)}</div><div class="intro"><h1>Merrow</h1><p>You are the voice in the back of someone’s head for 28 days.</p><p class="dim">They live by themselves: they get tired, thirsty, lonely, hopeful. You can push them. Whether they listen, and what they learn from it, is up to them.</p>${s ? `<button class="solid" id="resume" style="margin-top:18px">Go back to ${PEOPLE.find(p => p.id === s.who).name}, day ${s.day + 1}</button>` : ''}</div>
+  app.innerHTML = `<div class="choose"><div class="sky">${town(19.6)}</div><div class="intro"><h1>Merrow</h1><p>You are the voice in the back of someone’s head for 28 days.</p><p class="dim">They live by themselves: they get tired, thirsty, lonely, hopeful. You can push them. Whether they listen, and what they learn from it, is up to them.</p><p class="dim">For adults: sex, drink, drugs and bad decisions. The camera waits outside.</p>${s ? `<button class="solid" id="resume" style="margin-top:18px">Go back to ${PEOPLE.find(p => p.id === s.who).name}, day ${s.day + 1}</button>` : ''}</div>
   <div class="rail" tabindex="0" aria-label="People you can be">${FIRST.map(id => { const p = PEOPLE.find(x => x.id === id); return `<div class="who"><div class="pic" style="background:${POSTER[id]}"><svg viewBox="0 10 200 230">${head(id, mood(p.base.map(x => x * 1.6 + .12), { sleep: .3 }, { gx: .3 }))}</svg></div><div class="txt"><h2>${p.name}, ${p.age}</h2><small>${p.job.title}</small><p>${p.line}</p><button class="go" data-who="${id}">Be ${p.name}</button></div></div>`; }).join('')}</div>
-  <div class="foot dim"><p>Nothing here is scripted. Twelve people run on the same few rules, with six brain chemicals each. The same town plays out differently every time you step in.</p><p><button id="reseed">Town ${seed}. Try another town</button></p></div></div>`;
+  <div class="foot dim"><p>Nothing here is scripted. Sixteen people run on the same few rules, with six brain chemicals each. The same town plays out differently every time you step in.</p><p><button id="reseed">Town ${seed}. Try another town</button></p></div></div>`;
   app.onclick = e => { const w = e.target.closest('[data-who]'); if (w) return start(seed, w.dataset.who, []); if (e.target.id === 'reseed') return choose(1 + Math.floor(Math.random() * 9999)); if (e.target.id === 'resume') return start(s.seed, s.who, s.log, s); };
 }
 
 // ================================================================= running
 function start(seed, who, log, saved) {
-  stop(); app.innerHTML = `<p id="boot">${log.length ? 'Remembering where you were…' : 'Waking the town…'}</p>`;
+  stop(); resetUsed(); app.innerHTML = `<p id="boot">${log.length ? 'Remembering where you were…' : 'Waking the town…'}</p>`;
   setTimeout(() => {
     const w = makeWorld(seed, { days: 28 }); G = { seed, who, w, me: w.by[who], log: [], idx: 0, gen: null, speed: saved?.speed || 1, beat: 0, lastAsk: -9, eve: -1, pushes: log.length, seenAt: {}, diary: [], xray: false, twin: null, queue: null, timer: 0, tab: null, shown: null, startB: null };
     G.gen = run(w, who); G.startB = Object.fromEntries(Object.entries(G.me.b).map(([k, v]) => [k, v.s])); G.start0 = feltAll(G.me);
@@ -52,7 +53,10 @@ const next = cmd => handle(G.gen.next(cmd || null));
 function decide(cmd) { if (cmd) { G.log.push({ i: G.idx, c: cmd }); G.pushes++; } G.idx++; next(cmd); }
 
 // things worth keeping in the diary
+const KEEP = { confess: 1, comeclean: 1, lie: 1, love: 1, kneel: 1, handover: 1, rules: 1, pill: 1, toilet: 1, jumpin: 1, breakin: 1, gomine: 1, gonight: 1, throw: 1, shout: 1, makeup: 1, further: 1, stop: 1, askstay: 1, heard: 1, wall: 1 };
 function note(e) {
+  if (e.type === 'move') { if (KEEP[e.o.id] && (e.first || !e.yes || e.note.secret || e.note.about || e.o.a.bold > .5) || e.first && e.o.a.bold > .4 || e.note.caught) G.diary.push({ t: G.w.t, s: tellMove(e, G.me), q: e.p === G.me ? e.q.id : e.p.id }); return; }
+  if (e.type === 'night' && e.dream) G.diary.push({ t: G.w.t, s: dreamLine(e.p, e.dream) });
   if (e.type === 'did' && (e.mile || e.guilt > .3 || e.first && SOLO[e.o.id].q.risk || e.note.win >= 90)) G.diary.push({ t: G.w.t, s: tell(e) });
   if (e.type === 'social' && (e.first && e.o.a.bold >= .25 || e.heat > .5 || e.o.id === 'confront' || e.note.news || !e.yes && e.o.a.bold > .5)) G.diary.push({ t: G.w.t, s: tell(e), q: e.p.id === G.who ? e.q.id : e.p.id });
   if (e.type === 'night') for (const c of e.changes) { const l = changeLine(e.p, c); G.diary.push({ t: G.w.t, s: `${l[0]}: ${l[1]}`, big: c.kind === 'new' || c.kind === 'became' }); }
@@ -60,7 +64,7 @@ function note(e) {
   if (e.type === 'flood') G.diary.push({ t: G.w.t, s: `The river came up. Carried sandbags for hours, next to ${e.q.d.name}.`, q: e.q.id });
   if (e.type === 'stood') G.diary.push({ t: G.w.t, s: `Waited for ${e.q.d.name}, who never came.`, q: e.q.id });
 }
-function wait(ms, cmd) { clearTimeout(G.timer); G.timer = setTimeout(() => { if (G.tab || G.paused) { G.held = () => next(cmd); return; } next(cmd); }, ms / G.speed); }
+function wait(ms, cmd) { clearTimeout(G.timer); G.ms = (G.ms || 0) + ms; const go = () => { G.skip = null; if (G.tab || G.paused) { G.held = () => next(cmd); return; } next(cmd); }; G.skip = go; G.timer = setTimeout(go, ms / G.speed); }
 
 function handle(r) {
   if (!G) return; const e = r.value; if (r.done) return ending(); if (!e) return;
@@ -68,19 +72,23 @@ function handle(r) {
   const me = G.me;
   switch (e.type) {
     case 'decide': {
+      if (e.scene) return sceneTurn(e);
       if (G.want) { const k = G.want; G.want = null; const all = rank(me, e.t, true); if (all.some(o => o.key === k)) { G.asked = k; return decide({ key: k }); } flash(`${me.d.name} can’t do that from here right now.`); }
       if (e.balked) return ask(e);
       if (G.stepIn || worthAsking(e)) { G.stepIn = false; return ask(e); }
       return decide(null);
     }
-    case 'answer': return worthAnswering(e) ? askAnswer(e) : decide(null);
+    case 'answer': if (e.scene) return sceneAsked(e); return worthAnswering(e) ? askAnswer(e) : decide(null);
     case 'did': case 'social': return showBeat(e);
-    case 'balkA': say(`${me.d.name} can’t bring ${pron(me)[3]} to do it.`); return wait(1900);
-    case 'saw': { showSaw(e); return wait(3600); }
+    case 'balkA': if (e.scene) { G.sc.lines.push([`${me.d.name} can’t bring ${pron(me)[3]} to do it.`, '']); sceneText(); return wait(1700); } say(`${me.d.name} can’t bring ${pron(me)[3]} to do it.`); return wait(1900);
+    case 'scene': return sceneStart(e);
+    case 'move': return sceneBeat(e);
+    case 'sceneEnd': return sceneOver(e);
+    case 'saw': { if (G.sc?.full) { G.sc.lines.push([tellAny(e.beat), `${me.d.name} sees it.`]); sceneText(); return wait(2800); } showSaw(e); return wait(3600); }
     case 'news': { if (e.hit > .3) return modal('News', newsLine(e.e, G.w), fill(`{N} hears it from ${e.via ? G.w.by[e.via].d.name : 'the doorway, with {p} own eyes'}.`, me), [['Take it in', () => next()]]); return next(); }
     case 'stood': say(`${me.d.name} waits for ${e.q.d.name}. The chair opposite stays empty.`, fill('{S} [feels|feel] smaller.', me)); paint(); return wait(3400);
     case 'flood': paint({ q: e.q, at: 'river' }); return modal('The river is coming up', `Everyone is on the bank with sandbags. ${me.d.name} ends up shoulder to shoulder with ${e.q.d.name}.`, fill('Three hours, freezing water, {p} heart going the whole time.', me), [['Keep carrying', () => next()]]);
-    case 'night': G.night = e; return next();
+    case 'night': G.night = e; if (e.dream && G.w.t - (G.lastDream || -999) > 150) { G.lastDream = G.w.t; return showDream(e); } return next();
     case 'wake': return morning(e);
     case 'dayend': return next();
     case 'end': return ending();
@@ -89,9 +97,9 @@ function handle(r) {
 }
 
 // ---- when to stop and ask ---------------------------------------------
-const CHARGE = { drink: .4, slots: .5, swim: .45, jam: .7, dance: .3, extra: .35, coast: .05, flirt: .6, kiss: .8, hold: .3, bed: .9, bedLead: 1, bedYield: 1, confide: .6, confront: .9, apologise: .7, invite: .7, decide: .4, defer: .4, gossip: .3, scroll: .02, comfort: .3, paint: .3, music: .3, run: .25, train: .2, help: .2, pray: .15, service: .3, compliment: .2 };
+const CHARGE = { drink: .4, slots: .5, swim: .45, jam: .7, dance: .3, extra: .35, coast: .05, flirt: .6, kiss: .8, hold: .3, bed: .9, bedLead: 1, bedYield: 1, confide: .6, confront: .9, apologise: .7, invite: .7, decide: .4, defer: .4, gossip: .3, scroll: .02, comfort: .3, paint: .3, music: .3, run: .25, train: .2, help: .2, pray: .15, service: .3, compliment: .2, smoke: .1, weed: .35, pill: .9, line: .8, sleeper: .4, rave: .65, set: .45, cards: .6, steal: .8, drive: .35, swipe: .3, karaoke: .6, spar: .6, tattoo: .9, watch: .9, scene: 1, confession: .5, callhome: .4, fish: .15, flicks: .3, round: .4, askdance: .6, smokewith: .3, threat: .9, uup: 1, photo: 1 };
 const nTimes = o => o.solo ? G.me.count[o.a.key] || 0 : G.me.tr['w:' + o.to.id].did?.[o.id] || 0;
-const charge = o => { const c = CHARGE[o.id] || 0, n = nTimes(o); return c * (n > 8 ? .35 : n > 3 ? .7 : 1.15) + (o.st.con > .2 && c > .15 ? .35 : 0); };
+const charge = o => { const c = o.move ? Math.min(1, o.a.bold * 1.25 + (o.a.heat ? .1 : 0)) : CHARGE[o.id] || 0, n = nTimes(o); return c * (n > 8 ? .35 : n > 3 ? .7 : 1.15) + (o.st.con > .2 && c > .15 ? .35 : 0); };
 function worthAsking(e) {
   const gap = G.beat - G.lastAsk; if (gap < 7) return false; const h = hourOf(e.t), L = e.list, a = e.leaning; let s = charge(a);
   if (e.held && charge(e.held.o) >= .15) s = Math.max(s, charge(e.held.o) + .3);
@@ -102,7 +110,7 @@ function worthAsking(e) {
   if (s < .95 || L.filter(o => o.v > a.v - .5 && charge(o) >= .27).length < 2) return false; if (h >= 17) G.eve = dayOf(e.t); return true;
 }
 function worthAnswering(e) { const sk = e.from.id + e.o.id + (e.o.venue || ''), dn = dayOf(e.t); if (G.asked2?.[sk] >= dn - 3 && !isBed(e.o.id)) return false; const y = worthAnswering2(e); if (y) (G.asked2 ||= {})[sk] = dn; return y; }
-function worthAnswering2(e) { const c = { flirt: .7, kiss: 1, bed: 1, bedLead: 1, bedYield: 1, invite: 1, confide: .6, decide: .55, defer: .5, hold: .4, apologise: .8 }[e.o.id] || 0; const n = G.me.tr['w:' + e.from.id].did?.[e.o.id] || 0; return c - (n > 2 ? .35 : 0) + Math.min(.3, (G.beat - G.lastAsk) * .015) > .72; }
+function worthAnswering2(e) { const c = { flirt: .7, kiss: 1, bed: 1, bedLead: 1, bedYield: 1, invite: 1, confide: .6, decide: .55, defer: .5, hold: .4, apologise: .8, askdance: .75, uup: 1, photo: 1, round: .6, smokewith: .35 }[e.o.id] || 0; const n = G.me.tr['w:' + e.from.id].did?.[e.o.id] || 0; return c - (n > 2 ? .35 : 0) + Math.min(.3, (G.beat - G.lastAsk) * .015) > .72; }
 
 // ================================================================= the screen
 function layout() {
@@ -111,10 +119,13 @@ function layout() {
   app.onclick = click; $('#sp').textContent = G.speed + '×';
 }
 function click(e) {
-  if (!G) return; const b = e.target.closest('button,[data-at]'); if (!b) return;
+  if (!G) return; const b = e.target.closest('button,[data-at]'); if (!b) { if (G.skip && !G.on && !G.onA && !G.tab && !$('.modal') && e.target.closest('.stage,.panel')) { const f = G.skip; clearTimeout(G.timer); f(); } return; }
   if (b.dataset.tab) return openTab(b.dataset.tab);
   if (b.id === 'sp') { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; b.textContent = G.speed + '×'; return; }
   if (b.id === 'menu') return menu();
+  if (b.id === 'closer') { if (G.sc) G.sc.full = true; b.remove(); return; }
+  if (b.id === 'ahead') { if (G.sc) { G.sc.full = false; G.sc.quiet = true; } b.disabled = true; if (G.skip) { const f = G.skip; clearTimeout(G.timer); f(); } return; }
+  if (b.id === 'allmoves') return openTab('moves');
   if (b.id === 'step') { G.stepIn = true; b.textContent = `Waiting for ${G.me.d.name} to finish…`; b.disabled = true; return; }
   if (b.dataset.key) { const k = b.dataset.key; if (G.tab) { closeTab(); if (G.on) { G.on(k); } else { G.want = k; flash(`${G.me.d.name} will hear you at the next free moment.`); } return; } if (G.on) return G.on(k); }
   if (b.dataset.yes) return G.onA(b.dataset.yes === '1');
@@ -127,13 +138,14 @@ function loop() { // the halo drifts towards the current values
 }
 function setWhen() { const t = G.w.t; $('.when').innerHTML = `${DOW[dowOf(t)]}, ${clock(t)}<small>Day ${dayOf(t) + 1} of ${G.w.days} · ${esc(G.night2 ? 'later' : placeName(G.me.at === 'home' ? homeOf(G.me) : G.me.at, G.me))}</small>`; }
 function setBg(at, night) {
-  const h = hourOf(G.w.t), key = at + (night ? 'n' : '') + Math.floor(h * 1.5); if (G.bg === key) return; G.bg = key; const box = $('.bgs'), old = box.lastElementChild;
+  const h = hourOf(G.w.t), key = at + (night || '') + Math.floor(h * 1.5); if (G.bg === key) return; G.bg = key; const box = $('.bgs'), old = box.lastElementChild;
   const s = scene(at === 'home' ? homeOf(G.me) : at, h, night), d = document.createElement('div'); d.innerHTML = s.svg; const n = d.firstChild; n.classList.add('out'); box.append(n); void n.getBoundingClientRect(); n.classList.remove('out'); if (old) setTimeout(() => old.remove(), 700); while (box.children.length > 2) box.firstChild.remove();
 }
 const nv = p => mood(feltAll(p), p.need, { drunk: drunk(p) });
 const bust = (id, m) => `<svg viewBox="0 0 200 240"><g class="breathe">${head(id, m)}</g></svg>`;
 function paint(o = {}) {
   const me = G.me, w = G.w, at = o.at || me.at, night = o.night; setBg(at, night); setWhen(); const cast = $('.cast');
+  $('.stage').classList.toggle('bedded', night === 'bed'); if (night === 'bed') { cast.innerHTML = `<div class="bedwrap">${bedView(me.id, null, o.mood || nv(me), null, 0)}</div>`; return; }
   if (night) { cast.innerHTML = ''; return; }
   const q = o.q, m = o.mood || nv(me); if (q) { m.gx = 1; } else if (!m.gx) m.gx = Math.sin(G.beat) * .6; G.face = m;
   const by = w.people.filter(p => p !== me && p !== q && p.at === at && !p.asleep && at !== 'home').slice(0, 3);
@@ -158,7 +170,8 @@ function matters(e) {
 function tick(t) { G.tick = [...(G.tick || []), [clock(G.w.t), t]].slice(-4); let u = $('.tick'); if (!u) { $('.panel').innerHTML = '<ol class="tick"></ol><div class="bar"><button class="ghost" id="step">Step in</button></div>'; u = $('.tick'); G.on = null; } if (G.stepIn) { const b = $('#step'); if (b) { b.disabled = true; b.textContent = `Waiting for ${G.me.d.name} to finish…`; } } u.innerHTML = G.tick.map(x => `<li><time>${x[0]}</time>${esc(x[1])}</li>`).join(''); }
 function showBeat(e) {
   const me = G.me, mine = e.type === 'did' || e.p === me, q = e.type === 'social' ? (mine ? e.q : e.p) : null, d = mine ? e.d : e.dq, post = mine ? e.post : e.postQ;
-  const night = e.type === 'social' && e.yes && isBed(e.o.id) || e.o.id === 'touchself' || e.o.id === 'sleep' && false;
+  if (e.note?.awake) return showAwake(e);
+  const night = e.o.id === 'touchself' ? true : e.o.id === 'sleep' ? 'bed' : false;
   G.ht = mine ? e.pre : e.preQ;
   const heat = e.heat || 0, m1 = mood(post, me.need, { heat, drunk: drunk(me), talk: e.type === 'social' && mine ? .3 : 0 });
   const mq = q && mood(mine ? e.postQ : e.post, q.need, { heat, anger: e.o.id === 'confront' ? 1 : 0, talk: mine ? 0 : .4 }); if (e.o.id === 'confront') m1.anger = .9; if (e.o.id === 'sleep') m1.closed = 1;
@@ -172,20 +185,110 @@ function showBeat(e) {
   const len = 900 + t.length * 26 + (ins ? 700 : 0) + (show ? 900 : 0); wait(Math.min(5600, len + (heat > .5 || e.first && q ? 1100 : 0) + (e.mile ? 1500 : 0)));
 }
 const low = s => s[0].toLowerCase() + s.slice(1);
-function showSaw(e) { const b = e.beat; paint(); $('.oth').innerHTML = [b.p, b.q].filter(Boolean).map((p, i) => `<div class="fig them" style="left:${[68, 90][i]}%;width:min(44%,28vh,250px)">${bust(p.id, Object.assign(nv(p), { gx: i ? -1 : 1 }))}</div>`).join(''); $('.fig.me').style.left = '26%'; say(tell(b), `${G.me.d.name} sees it.`); G.diary.push({ t: G.w.t, s: 'Saw: ' + tell(b), q: b.p.id }); }
+const tellAny = b => b.type === 'move' ? tellMove(b, G.me) : tell(b);
+function showSaw(e) { const b = e.beat; paint(); $('.oth').innerHTML = [b.p, b.q].filter(Boolean).map((p, i) => `<div class="fig them" style="left:${[68, 90][i]}%;width:min(44%,28vh,250px)">${bust(p.id, Object.assign(nv(p), { gx: i ? -1 : 1 }))}</div>`).join(''); $('.fig.me').style.left = '26%'; const line = tellAny(b); say(line, `${G.me.d.name} sees it.`); G.diary.push({ t: G.w.t, s: 'Saw: ' + line, q: b.p.id }); }
+
+// ---- the second layer: two people, five minutes at a time ---------------
+// which scenes are worth slowing down for: there is room for a few a day
+function closeUp(s, e) {
+  const me = G.me, q = s.a === me ? s.b : s.a, T = me.tr['w:' + q.id], h = hourOf(G.w.t), day = dayOf(G.w.t); if (G.fullDay !== day) { G.fullDay = day; G.fulls = 0; }
+  let v = { date: .8, bed: .8, bedLead: .9, bedYield: .9, kiss: .8, uup: 1, confront: 1, threat: 1, bedtime: .6, flirt: .6, hold: .6, confide: .6, askdance: .7, round: .3, apologise: .6 }[s.open] ?? .15;
+  if (G.pushed) v += .6; if (s.first) v += .25; v += Math.min(.4, T.pull * .8) + Math.min(.3, T.hurt); if (h >= 18 || h < 4) v += .25; if (me.d.spouse === q.id) v -= .15 * Math.min(3, G.sawSpouse || 0);
+  void e; return v > [.45, .6, .95, 1.35][Math.min(3, G.fulls)];
+}
+const ZOOM = { confess: 1, comeclean: 1, askwhere: 1, gomine: 1, gonight: 1, shout: 1, throw: 1, love: 1, kneel: 1, handover: 1, wall: 1, pill: 1, toilet: 1, breakin: 1, jumpin: 1, makeup: 1, further: 1, heard: 1, cry: 1, stop: 1 };
+function sceneStart(e) {
+  const s = e.s, me = G.me, q = s.a === me ? s.b : s.a, full = closeUp(s, e); G.pushed = false; G.sc = { s, q, full, lines: [], asked: G.beat, seen: 0, hush: 0 };
+  if (!full) { $('.panel').innerHTML.includes('id="closer"') || void 0; tick(sceneIntro(s, me, q)); addCloser(); return wait(1150); }
+  zoom(); G.sc.lines.push([whereLine(s, me), '']); sceneStage(); sceneText(); return wait(2100);
+}
+const sceneIntro = (s, me, q) => s.open === 'bedtime' ? `Goes to bed with ${q.d.name}` : `With ${q.d.name}`;
+function addCloser() { const b = $('.panel .bar'); if (b && !$('#closer')) b.insertAdjacentHTML('afterbegin', '<button class="ghost" id="closer">Look closer</button>'); }
+function zoom() { const c = G.sc; if (c.counted) return; c.counted = c.full = true; G.fulls = (G.fulls || 0) + 1; if (G.me.d.spouse === c.q.id) G.sawSpouse = (G.sawSpouse || 0) + 1; G.tick = []; }
+function sceneMin() { const t = G.w.t + (G.w.min || 0) / 15; $('.when').innerHTML = `${DOW[dowOf(G.w.t)]}, ${clock(t)}<small>${esc(placeName(G.sc.s.at, G.me))}, with ${G.sc.q.d.name}</small>`; }
+// both bodies, as near to each other as the moment is
+function sceneStage(o = {}) {
+  const { s, q } = G.sc, me = G.me, v = o.view || s, bed = v.pose === 'bed', cast = $('.cast'), st = $('.stage'); $('.chips').innerHTML = '';
+  setBg(s.at, v.skin ? true : bed ? 'bed' : false); sceneMin(); st.classList.toggle('bedded', bed && !v.skin); st.style.setProperty('--heat', Math.max(0, v.heat - .1).toFixed(2)); st.style.setProperty('--tense', Math.max(0, v.tense - .15).toFixed(2)); st.classList.add('close');
+  if (v.skin) { cast.innerHTML = ''; return; }
+  const mm = Object.assign(o.mood || nv(me), { gx: 1 }), mq = Object.assign(o.moodQ || nv(q), { gx: -1 }); for (const m of [mm, mq]) { m.blush = Math.max(m.blush, v.heat * .8 - .15); if (v.near > .9 && v.heat > .75 && !bed) m.closed = 1; }
+  if (bed) { cast.innerHTML = `<div class="bedwrap">${bedView(me.id, q.id, mm, mq, v.near)}</div>`; return; }
+  let f = $('.fig.me', cast); if (!f || !$('.fig.co', cast)) { cast.innerHTML = `<div class="fig me"><svg viewBox="0 0 200 240"><g class="halo" transform="translate(100 94)"></g><g class="breathe mine"></g></svg></div><div class="oth"></div><div class="fig co"><svg viewBox="0 0 200 240"><g class="breathe its"></g></svg></div>`; f = $('.fig.me', cast); $('.halo', f).innerHTML = halo(G.hv, 104); }
+  const g = $('.fig.co', cast), n = v.near, w2 = $('.stage').clientWidth > 700 ? 1 : .72; f.style.left = 50 - (23 - n * 13) * (w2 < 1 ? 1.05 : .9) + '%'; g.style.left = 50 + (25 - n * 14) * (w2 < 1 ? 1.05 : .9) + '%'; f.style.setProperty('--tilt', n * 5 + 'deg'); g.style.setProperty('--tilt', -n * 5 + 'deg'); f.classList.toggle('dance', v.pose === 'dance'); g.classList.toggle('dance', v.pose === 'dance');
+  $('.mine', f).innerHTML = head(me.id, mm); $('.its', g).innerHTML = (G.xray ? `<g transform="translate(100 94)">${halo(feltAll(q), 96, { ring: false })}</g>` : '') + head(q.id, mq);
+}
+function sceneText(clue) {
+  const L2 = G.sc.lines, last = L2[L2.length - 1], old = L2.slice(-3, -1); $('.panel').innerHTML = `<div class="script">${old.map(x => `<p>${esc(x[0])}</p>`).join('')}</div>${last ? `<p class="say new">${esc(last[0])}${last[1] ? `<span class="in">${esc(last[1])}</span>` : ''}</p>` : ''}${clue ? `<p class="clue">${esc(clue)}</p>` : ''}<div class="bar"><button class="ghost" id="step">Step in</button><button class="ghost" id="ahead">Skip ahead</button></div>`; G.on = null; if (G.stepIn) { const b = $('#step'); b.disabled = true; b.textContent = 'Waiting for a gap…'; }
+}
+// a turn that is ours
+function sceneTurn(e) {
+  const c = G.sc || (G.sc = { s: e.scene, q: e.scene.a === G.me ? e.scene.b : e.scene.a, full: false, lines: [], asked: 0, seen: 0, hush: 0 }); if (G.want) { const k = G.want; if (k.startsWith('m:')) { G.want = null; if (e.list.some(o => o.key === k)) return decide({ key: k }); } else if (e.list.some(o => o.id === 'leave')) return decide({ key: 'm:leave' }); }
+  if (e.balked) return askMove(e); if (G.stepIn) { G.stepIn = false; zoom(); return askMove(e); }
+  if (!c.full) { if (!c.quiet && ZOOM[e.leaning.id] && G.fulls < 4) zoom(); else return decide(null); }
+  const gap = c.seen - c.asked2, L2 = e.list, a = e.leaning, near = L2.slice(0, 7).filter(o => o.v > a.v - .3); let s2 = charge(a) * .8; if (e.held) s2 = Math.max(s2, charge(e.held.o) + .3); s2 += Math.max(0, ...near.filter(o => o !== a).map(charge)) * .5; s2 += Math.min(.5, (c.asked2 === undefined ? 3 : gap) * .1);
+  if ((c.asked2 === undefined ? c.seen >= 1 : gap >= 3) && s2 > (c.asks || 0) * .07 + .72) return askMove(e); return decide(null);
+}
+function askMove(e) {
+  const c = G.sc, me = G.me, n = me.d.name, pr = pron(me); c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.lastAsk = G.beat; G.lastE = e; sceneStage(); if (e.held && charge(e.held.o) < .15) e.held = null;
+  const list = [e.leaning]; if (e.balked) list.push(e.balked.o); if (e.held) list.push(e.held.o); const uniq = list.filter((o, i) => list.findIndex(x => x.key === o.key) === i), cats = {}; for (const o of uniq) cats[o.a.cat] = 1;
+  for (const o of e.list.slice().sort((x, y) => y.v + charge(y) * .5 - x.v - charge(x) * .5)) { if (uniq.length >= (innerHeight < 900 && innerWidth < 900 ? 3 : 4)) break; if (uniq.some(x => x.key === o.key) || o.id === 'leave' || (cats[o.a.cat] || 0) >= 1 && uniq.length < 3 || (cats[o.a.cat] || 0) >= 2 || o.v < -.35) continue; uniq.push(o); cats[o.a.cat] = (cats[o.a.cat] || 0) + 1; }
+  e.show = uniq; const last = c.lines[c.lines.length - 1]; let h = `What does ${n} do?`, s2 = tellClue(c.q, c.s, me);
+  if (e.balked) { h = `${n} won’t.`; s2 = e.balked.belief ? `“${BELIEFS[e.balked.belief].t}.” You can push harder.` : 'You can push harder.'; } else if (e.held && e.held.con > .15) { h = `${n} wants to ${low(label(me, e.held.o))}.`; s2 = `${cap(pr[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pr[3]} out of it.`; }
+  const lv = e.list.find(o => o.id === 'leave');
+  $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(h)}</h2>${s2 ? `<p class="sub">${esc(s2)}</p>` : ''}${uniq.map(o => optHtml(o, e, o === e.leaning, e.held && o === e.held.o ? 'holding back' : e.balked && o === e.balked.o ? 'push harder' : '')).join('')}<div class="bar"><button class="ghost" id="allmoves">Something else</button>${lv && e.leaning !== lv ? '<button class="ghost" data-key="m:leave">Leave</button>' : ''}<button class="ghost" data-key="-">Let ${pr[1]} choose</button></div>`;
+  G.on = k => { G.on = null; if (k !== '-' && !k.startsWith('m:')) { G.want = k; return decide({ key: 'm:leave' }); } decide(k === '-' ? null : { key: k }); };
+}
+const CATS = { talk: 'Talk', touch: 'Get closer', power: 'Who decides', use: 'Have something', do: 'Do something', go: 'Go somewhere', fight: 'Fight', bed: 'In bed', skin: 'Behind the curtain', after: 'After', end: 'End it' };
+function renderMoves() {
+  const e = G.lastE; if (!e?.scene || !G.on) return closeTab(); const by = {}; for (const o of e.list.slice().sort((a, b) => b.v - a.v)) (by[o.a.cat] ||= []).push(o);
+  $('.sheet').innerHTML = `<h2>With ${G.sc.q.d.name}</h2><p class="lead">Everything ${G.me.d.name} could do in this moment. ${cap(pron(G.me)[0])} may refuse, and so may ${G.sc.q.d.name}.</p>${Object.keys(CATS).filter(k => by[k]).map(k => `<h3>${CATS[k]}</h3>${by[k].map(o => optHtml(o, { list: e.list, tries: 0 }, false)).join('')}`).join('')}<div class="bar" style="padding-top:18px"><button class="ghost" data-tab="now">Back</button></div>`;
+}
+// a turn that is theirs, and is about us
+function sceneAsked(e) {
+  const c = G.sc, k = e.from.id + e.o.id; if (!c.full && !c.quiet && ZOOM[e.o.id] && G.fulls < 4) zoom(); const ch = Math.min(1, e.o.a.bold * 1.3 + (e.o.a.heat || 0) * .35), day = dayOf(e.t), seen = (G.askedM ||= {})[k];
+  const must = ['further', 'gonight', 'pill', 'toilet', 'handover', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
+  if (!c.full) zoom(); G.askedM[k] = day; c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; sceneStage(); askAnswer(e, true);
+}
+function sceneBeat(e) {
+  const c = G.sc, me = G.me, mine = e.p === me; if (!c) return next(); G.ht = mine ? e.post : e.postQ; const big = ZOOM[e.o.id] && (e.yes || e.o.a.bold > .5);
+  if (!c.full && !c.quiet && big && G.fulls < 4) { zoom(); c.lines.push([whereLine(c.s, me), '']); }
+  if (!c.full) { setWhen(); addCloser(); return wait(e.info?.forced ? 900 : 70); }
+  c.seen++; const m1 = mood(mine ? e.post : e.postQ, me.need, { heat: e.heat, drunk: drunk(me), talk: mine && e.o.a.cat === 'talk' ? .5 : 0 }), m2 = mood(mine ? e.postQ : e.post, c.q.need, { heat: e.heat, drunk: drunk(c.q), talk: !mine && e.o.a.cat === 'talk' ? .5 : 0 }); if (e.o.a.cat === 'fight' && e.o.a.hostile) (mine ? m1 : m2).anger = 1; if (!e.yes) (mine ? m1 : m2).smile = -.4; if (e.o.id === 'pretend' || e.o.id === 'sleepnow') (mine ? m1 : m2).closed = 1; if (e.o.id === 'kiss' && e.yes) m1.closed = m2.closed = 1;
+  sceneStage({ view: e.view, mood: m1, moodQ: m2 });
+  // a long evening skips over the small change
+  const small = !e.info?.forced && !e.first && e.yes && e.o.a.bold < .2 && !e.note.topic && !e.note.news && !e.note.secret; if (small && c.lines.length > 6 && c.hush < 1) { c.hush++; return wait(350); } c.hush = 0;
+  let t = tellMove(e, me); if (e.info?.held && mine && !e.info.forced && e.info.held.con > .3 && charge(e.info.held.o) > .3) t = fill(`{N} wants to ${low(label(me, e.info.held.o))}, and doesn’t. `, me) + t;
+  const ins = insideMove(e, me), les = lessonLine(me, mine ? e.lesson : e.lessonQ), show = les && (e.info?.forced && mine || e.first && e.o.a.bold > .3); c.lines.push([t, ins]); sceneText(c.seen % 3 === 0 ? tellClue(c.q, c.s, me) : ''); if (show) $('.panel .bar').insertAdjacentHTML('beforebegin', `<p class="les"><b>${me.d.name} remembers</b>${esc(les)}</p>`);
+  chips((mine ? e.d : e.dq).map(x => x * 2)); wait(Math.min(6500, 1000 + t.length * 27 + (ins ? 600 : 0) + (show ? 900 : 0) + (big ? 800 : 0)));
+}
+function sceneOver(e) {
+  const c = G.sc, me = G.me; G.sc = null; const st = $('.stage'), done = () => { st.classList.remove('close', 'bedded'); st.style.setProperty('--heat', 0); st.style.setProperty('--tense', 0); G.bg = ''; };
+  if (!c || !c.full) { done(); paint(); G.lastFlavour = G.beat; G.tick = (G.tick || []).slice(0, -1); tick(sceneShort(e.s, me) + (e.s.n > 7 ? `, ${Math.round(e.s.n * 5 / 15) * 15} minutes` : '')); return wait(e.s.n > 3 ? 1100 : 500); }
+  G.sc = c; const m = e.why === 'sleep' ? { closed: 1 } : {}; sceneStage({ mood: Object.assign(nv(me), m), moodQ: Object.assign(nv(c.q), m) }); c.lines.push([tellEnd(e), '']); sceneText(); $('.panel .bar').remove(); G.sc = null; G.diary.push({ t: G.w.t, s: sceneShort(e.s, me) + '.', q: c.q.id }); done(); wait(2900);
+}
+// ---- the night ----------------------------------------------------------
+function showAwake(e) {
+  const n = e.note.awake, me = G.me; G.ht = e.post; paint({ night: 'bed', mood: mood(e.post, { sleep: .4 }, { gy: -1 }) }); if (n !== 1 && n % 3) { tick(`Awake`); return wait(420); }
+  G.lastFlavour = G.beat; G.tick = []; say(tell(e), inside(e, me)); wait(3600);
+}
+function showDream(e) {
+  const d = e.dream, who = d.who; $('.dream')?.remove(); const v = document.createElement('div'); v.className = 'dream'; const vv = d.d.map(x => Math.max(-.6, Math.min(1.1, x * 7 + .1)));
+  v.innerHTML = `<svg viewBox="-200 -240 400 480" preserveAspectRatio="xMidYMid slice"><g class="spin">${halo(vv, 190, { ring: false })}</g><g class="spin back" transform="scale(.6)">${halo(vv.slice().reverse(), 190, { ring: false })}</g>${who ? `<g class="drift" transform="translate(-100 -100)">${head(who, mood([.2, .3, 0, .4, .2, .4], {}, { closed: d.k % 2 }), { pj: true })}</g>` : ''}</svg>`; $('.stage').append(v);
+  $('.panel').innerHTML = `<p class="say new">${esc(dreamLine(G.me, d))}</p>`; G.on = null; $('.chips').innerHTML = ''; const f = G.gen; wait(5200); const g = G.skip; clearTimeout(G.timer); const go = () => { v.remove(); if (G && G.gen === f) g(); }; G.skip = go; G.timer = setTimeout(go, 5200 / G.speed);
+}
 
 // ---- options -----------------------------------------------------------
 function colour(o) { const w = o.why.filter(x => x.v > 0).sort((a, b) => b.v - a.v)[0]; if (!w) return '#5b7a7d'; return w.kind === 'chem' ? COLS[w.x] : w.kind === 'pull' ? COLS[0] : w.kind === 'need' ? (w.x === 'desire' ? COLS[5] : '#f7f1e4') : COLS[4]; }
 // how it went the last time, straight from this person's own memory
 function lastTime(o) {
-  if (['cook', 'snack', 'packed', 'lunch', 'sleep', 'nap', 'work', 'coast', 'invite'].includes(o.id)) return '';
+  if (o.id === 'leave') return ''; if (['cook', 'snack', 'packed', 'lunch', 'sleep', 'nap', 'work', 'coast', 'invite'].includes(o.id)) return '';
   const me = G.me, t = G.w.t; let m = null; for (let i = me.mem.length - 1; i >= 0 && !m; i--) { const x = me.mem[i]; if (x.act === o.id && (o.solo || x.who === o.to.id && x.me)) m = x; }
   if (!m) return o.solo && !me.tr[o.a.key]?.n && t > TPD * 2 ? 'never tried it' : ''; const ago = dayOf(t) - m.day; if (ago > 6) return '';
   const when = ago === 0 ? 'earlier' : ago === 1 ? 'yesterday' : `on ${DOW[dowOf(m.t)]}`;
   return m.yes === false ? `got a no ${when}` : m.worth > .12 ? `it helped ${when}` : m.worth < .01 ? `did nothing for ${pron(me)[1]} ${when}` : '';
 }
 function optHtml(o, e, lean, tag) {
-  const me = G.me, last = lastTime(o), w = [...whyText(me, o, 1, last ? 1 : 2), ...(last ? [last] : [])], con = o.st.con > .15 && o.st.topCon ? `but “${BELIEFS[o.st.topCon].t}”` : whyText(me, o, -1, 1).filter(() => o.v < 0).map(x => 'but ' + x)[0] || '', top = Math.max(.3, ...(e.show || [o]).map(x => x.v)), s = Math.round(Math.max(9, Math.min(34, 34 * Math.sqrt(Math.max(.05, o.v + .12) / (top + .12)))));
+  const me = G.me, last = lastTime(o), out = o.id === 'leave' && e.scene?.outO?.[e.scene.a === me ? 0 : 1], w = out ? [`and ${low(label(me, out))}`] : [...whyText(me, o, 1, last ? 1 : 2), ...(last ? [last] : [])], con = o.st.con > .15 && o.st.topCon ? `but “${BELIEFS[o.st.topCon].t}”` : whyText(me, o, -1, 1).filter(() => o.v < 0).map(x => 'but ' + x)[0] || '', top = Math.max(.3, ...(e.show || [o]).map(x => x.v)), s = Math.round(Math.max(9, Math.min(34, 34 * Math.sqrt(Math.max(.05, o.v + .12) / (top + .12)))));
   if (!tag && !lean) { const c = comply(me, o, e.list[0], e.tries || 0).p; tag = c > .85 ? '' : c > .5 ? 'reluctant' : c > .18 ? 'will resist' : 'will fight you'; }
   return `<button class="opt ${lean ? 'lean' : ''}" data-key="${esc(o.key)}"><i class="dot" style="width:${s}px;height:${s}px;background:${colour(o)}"></i><span><b>${esc(label(me, o))}</b><small>${esc(w.join(', '))}${con ? `${w.length ? ' ' : ''}<i>${esc(con)}</i>` : ''}</small></span><span class="tag">${lean ? 'leaning' : tag || ''}</span></button>`;
 }
@@ -203,16 +306,16 @@ function ask(e) {
   else h = `What should ${n} do?`;
   if (!G.taught) { G.taught = true; s = s || `The bigger the dot, the more ${pron(me)[0]} want${me.d.g === 'n' ? '' : 's'} it. Pick one to push ${pron(me)[1]}.`; }
   $('.panel').innerHTML = `<h2 class="ask">${esc(h)}</h2>${s ? `<p class="sub">${esc(s)}</p>` : ''}${list.map(o => optHtml(o, e, o === e.leaning, e.held && o === e.held.o ? 'holding back' : e.balked && o === e.balked.o ? 'push harder' : '')).join('')}<div class="bar"><button class="ghost" data-tab="town">Something else</button><button class="ghost" data-key="-">Let ${pron(me)[1]} choose</button></div>`;
-  G.on = k => { G.on = null; decide(k === '-' ? null : { key: k }); };
+  G.on = k => { G.on = null; G.pushed = k !== '-' && !!e.list.find(o => o.key === k && o.to); decide(k === '-' ? null : { key: k }); };
 }
 const kind = o => o.solo ? o.a.key : o.to.id;
-function askAnswer(e) {
-  const me = G.me, q = e.from; G.lastAsk = G.beat; const heat = e.o.a.heat || 0; paint({ q, phone: e.o.a.remote, moodQ: Object.assign(nv(q), { gx: -1 }), mood: Object.assign(nv(me), { blush: heat > .3 && lust(me, q) > .1 ? .8 : 0 }) }); $('.chips').innerHTML = '';
+function askAnswer(e, inScene) {
+  const me = G.me, q = e.from; G.lastAsk = G.beat; const heat = e.o.a.heat || 0, last = inScene && G.sc.lines[G.sc.lines.length - 1]; if (!inScene) paint({ q, phone: e.o.a.remote, moodQ: Object.assign(nv(q), { gx: -1 }), mood: Object.assign(nv(me), { blush: heat > .3 && lust(me, q) > .1 ? .8 : 0 }) }); $('.chips').innerHTML = '';
   const r = e.an.r, pro = whyText(me, r, 1, 2), con = [...(r.st.topCon && r.st.con > .12 ? [`“${BELIEFS[r.st.topCon].t}”`] : []), ...whyText(me, r, -1, 2)].filter((x, i, a) => a.indexOf(x) === i).slice(0, 2);
   const lean = e.an.yes ? `${me.d.name} is about to say yes.` : `${me.d.name} is about to say no.`;
   const op = (yes, t, w) => `<button class="opt ${yes === e.an.yes ? 'lean' : ''}" data-yes="${yes ? 1 : 0}"><i class="dot" style="width:22px;height:22px;background:${yes ? COLS[5] : '#5b7a7d'}"></i><span><b>${t}</b><small>${esc(w.join(', '))}</small></span><span class="tag">${yes === e.an.yes ? 'leaning' : ''}</span></button>`;
-  $('.panel').innerHTML = `<h2 class="ask">${esc(offer(me, q, e.o))}.</h2><p class="sub">${lean}</p>${op(true, heat ? 'Go with it' : e.o.id === 'invite' ? 'Say yes' : 'Let it happen', pro)}${op(false, 'Turn it down', con)}<div class="bar"></div>`;
-  G.onA = yes => { G.onA = null; decide(yes === e.an.yes ? null : { yes }); };
+  $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(offer(me, q, e.o))}.</h2><p class="sub">${lean}</p>${op(true, heat ? 'Go with it' : e.o.id === 'invite' ? 'Say yes' : 'Let it happen', pro)}${op(false, heat > .6 ? 'No' : 'Turn it down', con)}<div class="bar"></div>`;
+  G.onA = yes => { G.onA = null; if (yes && !inScene) G.pushed = true; decide(yes === e.an.yes ? null : { yes }); };
 }
 
 // ---- cards -------------------------------------------------------------
@@ -223,9 +326,9 @@ function morning(e) {
   save(); const ch = (G.night?.changes || []), big = ch.filter(c => ['new', 'became', 'pulled', 'lost', 'fired'].includes(c.kind)); G.night = null; G.bg = '';
   $('.morning')?.remove(); const m = document.createElement('div'); m.className = 'morning'; m.innerHTML = town(hourOf(G.w.t) < 6 ? 6.4 : Math.min(9, hourOf(G.w.t) + .6)) + `<h2>${DOW[dowOf(G.w.t)]}<small>Day ${dayOf(G.w.t) + 1}. ${left()}</small></h2>`; $('.stage').append(m); setWhen(); $('.chips').innerHTML = ''; G.ht = feltAll(G.me);
   const go = () => { m.style.transition = 'opacity .6s'; m.style.opacity = 0; setTimeout(() => m.remove(), 600); next(); };
-  $('.panel').innerHTML = `<p class="say new">${esc(wakeLine())}</p><div class="bar"><button class="ghost" id="step">Step in</button></div>`;
+  const al = afterLine(G.me, e.after, e.with); $('.panel').innerHTML = `<p class="say new">${esc(al || wakeLine())}</p><div class="bar"><button class="ghost" id="step">Step in</button></div>`;
   if (big.length) return setTimeout(() => G && modal(`${G.me.d.name} slept on it`, big.length > 1 ? 'Something has settled overnight.' : 'Something has settled overnight.', '', [['Get up', go]], big.map(c => { const l = changeLine(G.me, c); return `<div class="chg"><small>${esc(l[0])}</small><b>${esc(l[1])}</b><span>${esc(l[2])}</span></div>`; }).join('')), 900 / G.speed);
-  clearTimeout(G.timer); G.timer = setTimeout(() => { if (G.tab || G.paused) G.held = go; else go(); }, 2300 / G.speed);
+  clearTimeout(G.timer); const on = () => { G.skip = null; if (G.tab || G.paused) G.held = go; else go(); }; G.skip = on; G.timer = setTimeout(on, (al ? 4200 : 2300) / G.speed);
 }
 const left = () => { const n = G.w.days - dayOf(G.w.t) - 1; return n > 1 ? `${n} days left after this one.` : n === 1 ? 'One day left after this one.' : 'The last day.'; };
 function wakeLine() {
@@ -234,12 +337,12 @@ function wakeLine() {
 }
 
 // ================================================================= tabs
-function openTab(t) { if (t === 'now') return closeTab(); if (!G) return; G.tab = t; $('.sheet')?.remove(); const d = document.createElement('div'); d.className = 'sheet'; $('.play').append(d); document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t)); ({ head: renderHead, people: renderPeople, town: () => { G.pin = null; renderTown(); } })[t](); d.scrollTop = 0; }
+function openTab(t) { if (t === 'now') return closeTab(); if (!G) return; G.tab = t; $('.sheet')?.remove(); const d = document.createElement('div'); d.className = 'sheet'; $('.play').append(d); document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t)); ({ head: renderHead, people: renderPeople, moves: renderMoves, town: () => { G.pin = null; renderTown(); } })[t](); d.scrollTop = 0; }
 function closeTab() { $('.sheet')?.remove(); G.tab = null; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === 'now')); if (G.held && !G.paused) { const f = G.held; G.held = null; f(); } }
 const meter = (v, c = '') => `<span class="m ${c}"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></span>`;
 function stateWord(p, c) { const f = felt(p, c), I = [.32, .34, .08, .3, .34, .3][c], d = f - I, used = p.opp[c]; const w = c === 2 ? (d > .3 ? 'on edge' : d < -.25 ? 'half asleep' : 'about right') : d < -.5 ? 'very low' : d < -.22 ? 'low' : d > .3 ? 'high' : 'about right'; return w + (used > .13 ? ', and the body has got used to more' : ''); }
 function backing(p, id) { // the memories behind a belief
-  const ab = BELIEFS[id].about; return p.mem.filter(m => { const a = m.kind === 'solo' ? SOLO[m.act] : m.kind === 'social' ? SOCIAL[m.act] : null; if (!a) return false; const q = m.me === 0 && a.qb ? a.qb : a.q || {}; for (const k in ab) if (ab[k] > 0 && (a.key === k || q[k.slice(2)])) return true; return false; }).sort((a, b) => b.worth * 1 - a.worth).slice(0, 3);
+  const ab = BELIEFS[id].about; return p.mem.filter(m => { const a = m.kind === 'solo' ? SOLO[m.act] : m.kind === 'social' ? SOCIAL[m.act] : m.kind === 'move' ? MOVES[m.act] : null; if (!a) return false; const q = m.me === 0 && a.qb ? a.qb : a.q || {}; for (const k in ab) if (ab[k] > 0 && (a.key === k || q[k.slice(2)])) return true; return false; }).sort((a, b) => b.worth * 1 - a.worth).slice(0, 3);
 }
 function renderHead() {
   const p = G.me, ids = identities(p), N = p.d.name, pr = pron(p), pj = PROJECTS[p.proj.id];
@@ -252,9 +355,10 @@ function renderHead() {
   <h3>What ${pr[0]} ${p.d.g === 'n' ? 'are' : 'is'} trying to do</h3><div class="bel"><div class="hd"><span class="t">${cap(pj.t)}<small>${p.proj.done ? 'done on day ' + p.proj.done : p.job.on ? 'in progress' : 'in progress, and out of a job'} · ${Math.round(p.money)} in the bank</small></span>${meter(p.proj.p / 100)}</div></div>
   <h3>Diary</h3>${G.diary.length ? `<div>${G.diary.slice(-40).reverse().map(d => `<div class="bel"><small>Day ${dayOf(d.t) + 1}, ${clock(d.t)}</small><span class="t" style="font-size:17px">${esc(d.s)}</span></div>`).join('')}</div>` : '<p class="lead">Nothing worth writing down yet.</p>'}`;
 }
+const SEEN = ['heat', 'fight', 'fired', 'mile', 'slip', 'secret', 'photo', 'caught', 'threat'];
 function renderPeople() {
   const p = G.me, l = G.w.people.filter(q => q !== p).map(q => ({ q, T: p.tr['w:' + q.id] })).sort((a, b) => (b.T.rel.reduce((s, x) => s + Math.abs(x), 0) + b.T.pull * 2) - (a.T.rel.reduce((s, x) => s + Math.abs(x), 0) + a.T.pull * 2));
-  $('.sheet').innerHTML = `<h2>Other people</h2><p class="lead">There are no friends or enemies here, only what each person has done to ${p.d.name}’s chemistry so far. The petals show it.</p><div class="ppl">${l.map(({ q, T }) => { const mem = p.mem.filter(m => m.who === q.id).sort((a, b) => b.inten - a.inten).slice(0, 5).sort((a, b) => b.t - a.t), s = G.seenAt[q.id], v = T.rel.map(x => Math.max(-.7, Math.min(1, x * .75 - .45))); const facts = Object.values(G.w.events).filter(e => p.facts[e.id] && e.who.includes(q.id) && !e.who.includes(p.id) && !e.dull && ['heat', 'fight', 'fired', 'mile', 'slip'].includes(e.kind)).slice(-3);
+  $('.sheet').innerHTML = `<h2>Other people</h2><p class="lead">There are no friends or enemies here, only what each person has done to ${p.d.name}’s chemistry so far. The petals show it.</p><div class="ppl">${l.map(({ q, T }) => { const mem = p.mem.filter(m => m.who === q.id).sort((a, b) => b.inten - a.inten).slice(0, 5).sort((a, b) => b.t - a.t), s = G.seenAt[q.id], v = T.rel.map(x => Math.max(-.7, Math.min(1, x * .75 - .45))); const facts = Object.values(G.w.events).filter(e => p.facts[e.id] && e.who.includes(q.id) && !e.who.includes(p.id) && !e.dull && SEEN.includes(e.kind)).slice(-3);
     return `<details class="per"><summary><span class="pc" style="background:${POSTER[q.id]}44"><svg viewBox="6 0 188 188"><g transform="translate(100 94)">${halo(v, 100, { ring: false })}</g>${head(q.id, G.xray ? nv(q) : mood([.1, .15, .1, .1, .1, .1], {}))}</svg></span><span><b>${q.d.name}</b>${p.d.spouse === q.id ? ' <small style="display:inline">married</small>' : ''}<small>${esc(relWords(p, q))}</small><small>${s && dayOf(s.t) === dayOf(G.w.t) ? `at ${placeName(s.at, p)}, ${clock(s.t)}` : q.d.job.title}</small></span></summary><ul>${mem.map(m => `<li>Day ${m.day + 1}: ${esc(memLine(p, m))}</li>`).join('') || '<li>Nothing that stuck.</li>'}${facts.map(e => `<li>Knows: ${esc(newsLine(e, G.w))}</li>`).join('')}${G.xray ? `<li>Inside: ${esc(xr(q))}</li>` : ''}</ul></details>`; }).join('')}</div>`;
 }
 const xr = q => { const b = Object.entries(q.b).filter(x => x[1].from !== 'preset').map(x => '“' + BELIEFS[x[0]].t + '”'), T = Object.entries(q.tr).filter(([k, t]) => k[0] === 'w' && t.pull > .2).sort((a, b) => b[1].pull - a[1].pull)[0]; return `${b.length ? 'has come to believe ' + b.join(', ') + '. ' : ''}${T ? 'Drawn most to ' + keyName(T[0]) + '.' : ''}`; };
@@ -265,7 +369,7 @@ function renderTown() {
   const busy = !G.on, list = (sel === 'here' ? all.filter(o => o.at === here || o.a.remote) : sel === 'home' ? all.filter(o => o.at === homeOf(p) && o.solo) : sel.startsWith('q:') ? all.filter(o => o.to?.id === sel.slice(2)) : all.filter(o => o.at === sel && o.solo)).sort((a, b) => (a.to ? 1 : 0) - (b.to ? 1 : 0) || b.v - a.v);
   const near = w.people.filter(q => q !== p && all.some(o => o.to === q));
   sheet.innerHTML = `<h2>${sel === 'here' ? 'What else?' : sel === 'home' ? 'Home' : sel.startsWith('q:') ? w.by[sel.slice(2)].d.name : cap(PLACES[sel].name)}</h2><p class="lead">${busy ? `${p.d.name} is in the middle of something. Pick now, and ${pron(p)[0]}’ll hear it at the next free moment.`.replace('they’ll', 'they’ll') : `Anything ${p.d.name} could physically do. ${cap(pron(p)[0])} may refuse.`}</p>
-  <div class="map">${town(hourOf(t))}${pins.map(([k, [x, y]]) => `<button class="pin ${here === k ? 'here' : ''}" data-at="${k}" style="${pos(x, y)}">${PLACES[k].name.replace('the ', '').replace(/^./, c => c.toUpperCase())}</button>`).join('')}<button class="pin ${here === homeOf(p) ? 'here' : ''}" data-at="home" style="${pos(205, 486)}">Home</button>${Object.entries(H).map(([k, ids]) => { const xy = TOWN_AT[k] || [205, 486]; return `<div class="heads" style="${pos(xy[0], xy[1] - 6)}">${ids.slice(0, 5).map(id => portrait(id, nv(w.by[id]))).join('')}</div>`; }).join('')}</div>
+  <div class="map">${town(hourOf(t))}${pins.map(([k, [x, y]]) => `<button class="pin ${here === k ? 'here' : ''}" data-at="${k}" style="${pos(x, y)}">${PLACES[k].name.replace('the ', '').replace(/^./, c => c.toUpperCase())}</button>`).join('')}<button class="pin ${here === homeOf(p) ? 'here' : ''}" data-at="home" style="${pos(...HOME_AT)}">Home</button>${Object.entries(H).map(([k, ids]) => { const xy = TOWN_AT[k] || HOME_AT; return `<div class="heads" style="${pos(xy[0], xy[1] - 6)}">${ids.slice(0, 5).map(id => portrait(id, nv(w.by[id]))).join('')}</div>`; }).join('')}</div>
   <div class="bar near"><button class="ghost" data-at="here">Here</button>${near.slice(0, 12).map(q => `<button class="ghost" data-at="q:${q.id}">${q.d.name}</button>`).join('')}</div>
   <div>${list.map(o => optHtml(o, { list: all, tries: 0 }, false)).join('') || `<p class="lead" style="margin-top:14px">${sel !== 'here' && PLACES[sel]?.staff ? 'Staff only.' : 'Nothing to do there at this hour.'}</p>`}</div>`;
   sheet.scrollTop = sc; if (G.pin) $('.sheet > div:last-child')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -286,7 +390,7 @@ function ending() {
   const close = s => s.rel.slice(0, 3).filter(r => r.o > .25).map(r => nm(r.id)).join(', ') || 'Nobody';
   const who = s => { const x = s.ident[0]; return x.a > .3 ? cap(art(IDENTITIES[x.id].name)) : 'A bit of ' + art(IDENTITIES[x.id].name); };
   const same = JSON.stringify(a.log) === JSON.stringify(b.log);
-  const facts = w.events.filter(e => !e.dull && !me.facts[e.id] && !e.who.includes(id) && ['heat', 'fight', 'fired', 'slip', 'mile'].includes(e.kind) && (e.kind !== 'mile' || e.mile === 100)); const sm = new Map(); for (const e of facts) { const k = e.kind + e.who.slice().sort().join() + (e.kind === 'heat' ? '' : e.act || ''); const x = sm.get(k); if (!x) sm.set(k, { e, n: 1 }); else { x.n++; if (e.heat > x.e.heat) x.e = e; } } const secrets = [...sm.values()].sort((x, y) => y.e.weight - x.e.weight).slice(0, 9);
+  const facts = w.events.filter(e => !e.dull && !me.facts[e.id] && !e.who.includes(id) && SEEN.includes(e.kind) && (e.kind !== 'mile' || e.mile === 100)); const sm = new Map(); for (const e of facts) { const k = e.kind + e.who.slice().sort().join() + (e.kind === 'heat' ? '' : e.act || ''); const x = sm.get(k); if (!x) sm.set(k, { e, n: 1 }); else { x.n++; if (e.heat > x.e.heat) x.e = e; } } const secrets = [...sm.values()].sort((x, y) => y.e.weight - x.e.weight).slice(0, 9);
   // what the player changed in other people
   const rip = []; for (const q of PEOPLE) if (q.id !== id) { const x = A.people[q.id], y = B.people[q.id]; const gx = gained(x), gy = gained(y); const n1 = gx.filter(k => !gy.includes(k)), n2 = gy.filter(k => !gx.includes(k)); if (x.done && !y.done) rip.push([q.id, fill(DONE[q.project], w.by[q.id]), 'Without you: not yet.', 3]); else if (!x.done && y.done) rip.push([q.id, `${q.name} hasn’t managed to ${PROJECTS[q.project].t}.`, 'Without you, it was done by now.', 3]); if (x.job !== y.job) rip.push([q.id, x.job ? `${q.name} still has a job.` : `${q.name} lost the job.`, x.job ? 'Without you, it was gone.' : 'Without you, still employed.', 3]); const real = z => z.k !== 'a:scroll', h1 = grew(x).filter(real)[0], h2 = grew(y).filter(real)[0]; if (h1 && !h2) rip.push([q.id, `${q.name} is on ${h1.to.toFixed(1)} ${h1.name} a day.`, 'Without you, that never took hold.', 2.5]); if (!h1 && h2) rip.push([q.id, `${q.name} never got into the ${h2.to.toFixed(1)} ${h2.name} a day.`, 'Without you, it took hold.', 2.5]); if (n1.length) rip.push([q.id, `${q.name} now believes “${BELIEFS[n1[0]].t}”.`, 'Without you: never came to it.', 1.5]); else if (n2.length) rip.push([q.id, `${q.name} never came to believe “${BELIEFS[n2[0]].t}”.`, 'Without you, it happened.', 1.2]); }
   rip.sort((x, y) => y[3] - x[3]); const fs = l => `<span class="fs">${l.map(x => portrait(x, mood([.1, .1, .1, .1, .1, .1], {}))).join('')}</span>`;
@@ -295,11 +399,13 @@ function ending() {
   <div class="band"><div><h2>What changed</h2><div class="vs"><div class="hd">With you</div><div class="hd dim">Without you</div>${[['Who ' + pr[0] + (me.d.g === 'n' ? ' are' : ' is'), who(a), who(b)], ['What ' + pr[0] + ' came to believe', bl(a), bl(b)], ['Closest to', close(a), close(b)], [me.d.spouse ? 'Anyone besides ' + nm(me.d.spouse) : 'Romance', love(A), love(B)], [cap(PROJECTS[me.proj.id].t), a.done ? 'Done, day ' + a.done : Math.round(a.proj) + '% of the way', b.done ? 'Done, day ' + b.done : Math.round(b.proj) + '% of the way'], ['Habits', hb(a), hb(b)], ['Work and money', (a.job ? 'Employed' : 'Fired') + ', ' + a.money + ' saved', (b.job ? 'Employed' : 'Fired') + ', ' + b.money + ' saved']].map(r => `<div class="q">${r[0]}</div><div>${r[1]}</div><div class="dim">${r[2]}</div>`).join('')}</div></div></div>
   ${rip.length ? `<div class="band" style="background:var(--up)"><div><h2>What you did to other people</h2><p class="dim">You only ever spoke to ${N}. It travelled.</p><div style="margin-top:12px">${rip.slice(0, 6).map(r => `<div class="sec">${fs([r[0]])}<span>${esc(r[1])}<small>${esc(r[2])}</small></span></div>`).join('')}</div></div></div>` : ''}
   ${secrets.length ? `<div class="band"><div><h2>What ${N} never found out</h2><div style="margin-top:12px">${secrets.map(({ e, n }) => `<div class="sec">${fs(e.who)}<span>${esc(newsLine(e, w))}<small>Day ${dayOf(e.t) + 1}${n > 1 ? `, and ${n - 1} more ${n === 2 ? 'time' : 'times'}` : ''}</small></span></div>`).join('')}</div></div></div>` : ''}
+  <div class="band"><div><h2>What ${N} will remember</h2><div style="margin-top:12px">${remembers(me).map(m => `<div class="sec">${m.who ? fs([m.who]) : '<span></span>'}<span>${esc(cap(memLine(me, m)))}${m.who && !['leak', 'hurt'].includes(m.kind) ? ', ' + nm(m.who) : ''}<small>Day ${m.day + 1}, ${esc(placeName(m.at === 'home' ? homeOf(me) : m.at, me))}</small></span></div>`).join('')}</div></div></div>
   <div class="band" style="background:var(--up)" id="many"><div><h2>How likely was this?</h2><p class="dim">The same ${N} in 24 other months, each with different luck and nobody pushing. This runs live on your device.</p><div id="mres"></div><button class="ghost" id="runmany" style="margin-top:14px">Run 24 other months</button></div></div>
   <div class="band"><div><button class="solid" id="more">Live 14 more days</button><button class="ghost" id="same" style="margin-top:10px">Be someone else in this town</button><button class="ghost" id="other" style="margin-top:10px">Go to another town</button></div></div></div>`;
   app.onclick = e => { const b2 = e.target.closest('button'); if (!b2) return; if (b2.id === 'more') { layout(); G.bg = ''; const wk = G.w.days; void wk; worker?.postMessage({ job: 'twin', seed: G.seed, days: G.w.days + 14 }); return handle(G.gen.next(14)); } if (b2.id === 'same') { const s = G.seed; store.del(); return choose(s); } if (b2.id === 'other') { store.del(); return choose(); } if (b2.id === 'runmany') { b2.remove(); G.many = []; G.mine = { gained: gained(a), lost: lost(a), grew: grew(a).map(x => x.k), done: !!a.done, love: [...new Set(A.events.filter(x => x.kind === 'heat' && x.heat > .5 && x.who.includes(id)).map(x => x.who.find(y => y !== id)))] }; $('#mres').innerHTML = '<p style="margin-top:12px">Living month 1 of 24…</p>'; runMany(id); } };
 }
-const HAB = { 'a:coffee': 'A coffee habit took hold', 'a:drink': 'A drinking habit took hold', 'a:slots': 'The slot machine took hold', 'a:scroll': 'The phone took hold' };
+const remembers = p => { const out = [], seen = new Set(); for (const m of p.mem.slice().sort((a, b) => b.inten - a.inten)) { const k = m.kind + (m.act || '') + (m.who || ''); if (seen.has(k) || !memLine(p, m) || seen.has('n' + m.who) && m.who && out.filter(x => x.who === m.who).length > 1) continue; seen.add(k); seen.add('n' + m.who); out.push(m); if (out.length >= 6) break; } return out.sort((a, b) => a.t - b.t); };
+const HAB = { 'a:coffee': 'A coffee habit took hold', 'a:drink': 'A drinking habit took hold', 'a:slots': 'The slot machine took hold', 'a:scroll': 'The phone took hold', 'a:smoke': 'Smoking took hold', 'a:weed': 'Weed took hold', 'a:line': 'Lines took hold', 'a:pill': 'Pills took hold', 'a:swipe': 'The app took hold' };
 function runMany(who) { // on a worker where there is one, otherwise a month at a time here
   if (worker) return worker.postMessage({ job: 'many', seed: G.seed + 1, days: 28, who, n: 24 });
   const g = G; let i = 0; const step = () => { if (G !== g) return; if (i >= 24) return manyIn({ over: true }); manyIn({ m: oneMonth(simulate((g.seed + 1) * 1000 + ++i, { days: 28 }), who) }); setTimeout(step, 30); }; setTimeout(step, 30);

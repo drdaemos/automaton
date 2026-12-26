@@ -19,6 +19,10 @@ const LOOK = {
   ruth:  { s: ['#f1cbb2', '#d29d83'], h: ['#d8d5cf', '#f3f1ec'], c: ['#7a4a66', '#5c354c'], w: 35, jaw: 27, chin: 10, lip: '#b05a5c', eye: '#5b6f7f', brow: 2.6 },
   dev:   { s: ['#a96f47', '#82502f'], h: ['#17131a', '#332a35'], c: ['#e2b13c', '#bd8d23'], w: 36, jaw: 30, chin: 12, lip: '#8a4438', eye: '#23140c', brow: 5 },
   kit:   { s: ['#f1c7a6', '#cf9a78'], h: ['#2f7f86', '#4fb0b3'], c: ['#d8553f', '#ae3d2c'], w: 33, jaw: 24, chin: 8, lip: '#b0605a', eye: '#5a4a2f', brow: 3.4 },
+  vera:  { s: ['#e2b08e', '#bb8463'], h: ['#2a2126', '#8d8790'], c: ['#4a2a4f', '#351c39'], w: 34, jaw: 26, chin: 9, lip: '#7d2a3a', eye: '#3b4a3a', brow: 3.2 },
+  jonas: { s: ['#f4d2ba', '#d3a083'], h: ['#e9dfc2', '#fbf5df'], c: ['#1c1f2b', '#12141d'], w: 33, jaw: 26, chin: 9, lip: '#b06058', eye: '#5a7f8a', brow: 3.6 },
+  priya: { s: ['#9c6440', '#754628'], h: ['#15110f', '#302826'], c: ['#22375c', '#172744'], w: 34, jaw: 27, chin: 9, lip: '#843f3a', eye: '#20130c', brow: 4 },
+  oskar: { s: ['#e3a884', '#b97a59'], h: ['#7d5a34', '#a37c4c'], c: ['#a8642c', '#844a1d'], w: 38, jaw: 34, chin: 15, lip: '#9c5648', eye: '#56707a', brow: 5.2 },
   lena:  { s: ['#e6ab86', '#c08260'], h: ['#c9a468', '#e2c48c'], c: ['#3a3f45', '#282c31'], w: 36, jaw: 31, chin: 12, lip: '#a85a50', eye: '#5b7a6a', brow: 3.6 },
 };
 
@@ -36,6 +40,12 @@ const HAIR = {
   kit:   { back: 'M63 88C60 60 76 46 100 46C126 46 140 60 137 88L134 100L66 100Z', front: 'M64 88C62 72 66 62 74 58C82 40 122 34 140 56C148 74 138 88 130 98C130 86 124 74 112 72C96 78 78 72 70 74C66 78 65 84 64 88Z', shine: 'M92 50C106 42 124 46 132 58C118 52 104 52 94 57Z', ring: '#c9d2d6', hood: 1 },
   lena:  { back: 'M62 90C58 60 76 44 102 44C130 44 144 60 138 90L136 104L64 104Z', front: 'M63 92C58 60 80 42 108 44C134 46 144 66 138 92C136 82 134 76 128 70C112 62 92 66 80 66C70 72 66 82 63 92Z', shine: 'M80 58C92 49 112 49 124 56C108 54 94 56 84 63Z', scar: 1, tank: 1 },
 };
+// the four who came later are cut from the same patterns, combined differently
+const from = (b, f, x) => ({ back: HAIR[b].back, front: HAIR[f].front, shine: HAIR[f].shine, ...x });
+HAIR.vera = from('sofia', 'iris', { ring: '#d9c28a', lines: 1, extra: h => `<path d="M64 74C70 58 84 50 98 49C88 56 76 68 71 86L64 92Z" fill="${h[1]}"/>` });
+HAIR.jonas = from('ben', 'kit', { ring: '#c9d2d6', hood: 1, stubble: 1 });
+HAIR.priya = { back: HAIR.nadia.back, front: HAIR.sofia.front, shine: HAIR.sofia.shine, collar: 3, extra: h => `<path d="M60 96C58 112 62 126 68 132L72 104Z" fill="${h[0]}"/><path d="M140 96C142 112 138 126 132 132L128 104Z" fill="${h[0]}"/>` };
+HAIR.oskar = from('marcus', 'tom', { beard: 3, knit: 1 });
 
 // state -> expression, all 0..1 or -1..1
 export function mood(felt, need, x = {}) {
@@ -49,6 +59,7 @@ export function mood(felt, need, x = {}) {
   };
 }
 
+const PJ = [['#d9d3c4', '#b9b1a0'], ['#9fb3bd', '#7e939e'], ['#c99a8f', '#a87a70'], ['#5f6f78', '#47555d'], ['#e6dcc0', '#c4b998']]; // what they sleep in
 export function head(id, m = mood([.1, .1, .1, .1, .1, .1], {}), opt = {}) {
   const L = LOOK[id], H = HAIR[id], u = 'f' + (++uid), [sk, sh] = L.s, y0 = 92, h = 50, x = 100, w = L.w;
   const face = `M${x - w} ${y0}C${x - w} ${y0 - h * .94} ${x + w} ${y0 - h * .94} ${x + w} ${y0}C${x + w} ${y0 + h * .46} ${x + L.jaw} ${y0 + h * .8} ${x + L.chin} ${y0 + h * .97}Q${x} ${y0 + h * 1.06} ${x - L.chin} ${y0 + h * .97}C${x - L.jaw} ${y0 + h * .8} ${x - w} ${y0 + h * .46} ${x - w} ${y0}Z`;
@@ -62,7 +73,7 @@ export function head(id, m = mood([.1, .1, .1, .1, .1, .1], {}), opt = {}) {
   };
   const brow = s => {
     const inX = x + s * 7.5, outX = x + s * 25, up = (o - .6) * 5, iy = 86.5 - up - m.worry * 5 + m.anger * 5, oy = 87 - up * .6 + m.worry * 2.6 - m.anger * 2;
-    return `<path d="M${inX} ${f1(iy)}Q${x + s * 16} ${f1(Math.min(iy, oy) - 4.5)} ${outX} ${f1(oy)}" fill="none" stroke="${id === 'ruth' ? '#a9a49c' : id === 'kit' ? '#5a3d2c' : id === 'sofia' ? '#b98c42' : L.h[0]}" stroke-width="${L.brow}" stroke-linecap="round"/>`;
+    return `<path d="M${inX} ${f1(iy)}Q${x + s * 16} ${f1(Math.min(iy, oy) - 4.5)} ${outX} ${f1(oy)}" fill="none" stroke="${id === 'ruth' ? '#a9a49c' : id === 'kit' ? '#5a3d2c' : id === 'sofia' ? '#b98c42' : id === 'jonas' ? '#6e5a3c' : L.h[0]}" stroke-width="${L.brow}" stroke-linecap="round"/>`;
   };
   const my = 126, mw = 11 + Math.max(0, m.smile) * 5, c = m.smile * 6.5, op = Math.max(m.talk * 5, m.smile > .5 ? (m.smile - .5) * 11 : 0);
   const mouth = op > 1
@@ -73,17 +84,19 @@ export function head(id, m = mood([.1, .1, .1, .1, .1, .1], {}), opt = {}) {
     : H.beard === 3 ? `<path clip-path="url(#${u}h)" d="M60 96C64 116 74 117 84 116Q100 110 116 116C126 117 136 116 140 96L142 150L58 150Z" fill="${L.h[0]}"/>`
     : H.stubble ? `<path clip-path="url(#${u}h)" d="M60 108C68 120 80 120 86 118Q100 114 114 118C120 120 132 120 140 108L142 150L58 150Z" fill="#5d5550" opacity=".22"/>` : '';
   const gl = H.glasses ? `<g fill="none" stroke="${H.glasses}" stroke-width="2.6"><rect x="${x - 27}" y="90" width="22" height="18" rx="${id === 'ruth' ? 9 : 6}" fill="#fff" fill-opacity=".12"/><rect x="${x + 5}" y="90" width="22" height="18" rx="${id === 'ruth' ? 9 : 6}" fill="#fff" fill-opacity=".12"/><path d="M${x - 5} 97Q${x} 94 ${x + 5} 97M${x - 27} 96L${x - 35} 94M${x + 27} 96L${x + 35} 94"/></g>` : '';
-  const [c1, c2] = L.c;
+  const [c1, c2] = opt.pj ? PJ[id.charCodeAt(1) % PJ.length] : L.c;
   const body = `<path d="M22 276C22 206 42 182 78 172L122 172C158 182 178 206 178 276Z" fill="${c1}"/><path clip-path="url(#${u}b)" d="M118 168C132 200 128 240 122 290L190 290L186 160Z" fill="${c2}"/>`
-    + (H.collar === 1 ? `<path d="M80 164h40v13q-20 9-40 0z" fill="${c2}"/><rect x="91" y="169" width="18" height="10" rx="1.5" fill="#f6f2ea"/>`
+    + (opt.pj ? `<path d="M78 170Q100 190 122 170L124 176Q100 200 76 176Z" fill="${c2}"/>` : H.collar === 1 ? `<path d="M80 164h40v13q-20 9-40 0z" fill="${c2}"/><rect x="91" y="169" width="18" height="10" rx="1.5" fill="#f6f2ea"/>`
       : H.collar === 2 ? `<path d="M78 168L100 198L86 204L70 176Z" fill="#f7f4ee"/><path d="M122 168L100 198L114 204L130 176Z" fill="#dcd9d3"/>${id === 'marcus' ? '<path d="M100 196l-7 9 4 57h6l4-57z" fill="#a5303a"/>' : ''}`
+      : H.collar === 3 ? `<path d="M78 168L100 190L86 202L66 178Z" fill="#cfd8e6"/><path d="M122 168L100 190L114 202L134 178Z" fill="#aebbd0"/><path d="M98 190h5l3 60h-11z" fill="#0f1a2e"/><rect x="132" y="214" width="18" height="12" rx="2" fill="#e2b13c"/><path d="M30 196l26-14M170 196l-26-14" stroke="#e2b13c" stroke-width="4"/>`
+      : H.knit ? `<path d="M74 166Q100 184 126 166L130 184Q100 204 70 184Z" fill="${c2}"/><path d="M64 206l-6 60M82 208l-4 60M100 210v60M118 208l4 60M136 206l6 60" stroke="${c2}" stroke-width="4" opacity=".6"/>`
       : H.apron ? `<path d="M64 200q36 14 72 0l8 78H56z" fill="#33505a"/><path d="M64 200L76 172M136 200L124 172" stroke="#33505a" stroke-width="6"/>`
       : H.tank ? `<path d="M22 276C22 206 42 182 78 172L82 176C64 192 60 220 60 276ZM178 262C178 206 158 182 122 172L118 176C136 192 140 220 140 276Z" fill="${sk}"/><path d="M122 172L118 176C136 192 140 220 140 276L178 262C178 206 158 182 122 172Z" fill="${sh}" opacity=".6"/>`
       : H.hood ? `<path d="M62 178C70 160 130 160 138 178C128 200 72 200 62 178Z" fill="${c2}"/><path d="M88 196v26M112 196v26" stroke="#f3e6d8" stroke-width="2.4" stroke-linecap="round"/>`
       : id === 'iris' ? `<path d="M78 172Q100 206 122 172Z" fill="${sk}"/>` : id === 'nadia' ? `<path d="M76 172L100 214L124 172L112 168L88 168Z" fill="${sk}"/><path d="M70 174L100 220L92 230L62 186ZM130 174L100 220L108 230L138 186Z" fill="${c2}"/>`
       : id === 'sofia' ? `<path d="M74 173Q100 200 126 173Z" fill="${sk}"/><path d="M60 214l10 4M140 226l8-6M84 236l4 8" stroke="#6d95ff" stroke-width="5" stroke-linecap="round"/>`
       : id === 'june' ? `<path d="M78 172Q100 194 122 172Z" fill="${sk}"/><path d="M42 198Q36 226 38 262M158 198Q164 226 162 262" stroke="#fbf4ea" stroke-width="5" fill="none"/>` : `<path d="M78 170Q100 190 122 170L124 176Q100 200 76 176Z" fill="${c2}"/>`)
-    + (H.scarf ? `<path d="M72 164Q100 186 128 164L134 182Q100 206 66 182Z" fill="${H.scarf}"/><path d="M96 190l-6 40 14 4 6-42z" fill="${H.scarf}"/><path d="M104 192l6 0-4 41-6-1z" fill="#bd8d23"/>` : '');
+    + (H.scarf && !opt.pj ? `<path d="M72 164Q100 186 128 164L134 182Q100 206 66 182Z" fill="${H.scarf}"/><path d="M96 190l-6 40 14 4 6-42z" fill="${H.scarf}"/><path d="M104 192l6 0-4 41-6-1z" fill="#bd8d23"/>` : '');
   return `<g transform="rotate(${f1(m.tilt)} 100 170)"><defs><clipPath id="${u}h"><path d="${face}"/></clipPath><clipPath id="${u}b"><path d="M22 276C22 206 42 182 78 172L122 172C158 182 178 206 178 276Z"/></clipPath></defs>`
     + (H.back ? `<path d="${H.back}" fill="${L.h[0]}"/>` : '')
     + (opt.bust === false ? '' : `<path d="M84 128h32v44q-16 14-32 0z" fill="${sh}"/><path d="M84 150q16 14 32-6v28q-16 14-32 0z" fill="${sk}" opacity=".55"/>` + `<g transform="translate(0 -13)">${body}<path d="M10 258h180v20H10z" fill="none"/></g>`)
@@ -113,3 +126,15 @@ export function halo(felt, r = 96, o = {}) {
   return P.join('') + (o.ring === false ? '' : `<circle r="${f1(r * .95)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="2 5"/>`);
 }
 export const portrait = (id, m, cls = '') => `<svg class="face ${cls}" viewBox="36 22 128 150" aria-hidden="true">${head(id, m)}</svg>`;
+
+// two heads on two pillows, seen from above. near 0..1 moves them together.
+export function bedView(a, b, ma, mb, near, o = {}) {
+  const gap = 118 - near * 62, tilt = 5 + near * 11, sheet = o.sheet || '#cfd6d2', bl = o.blanket || '#7a2f3d', up = o.up ?? 1;
+  const one = (id, m, x, r) => `<g transform="translate(${f1(x)} 8) rotate(${f1(r)} 100 120)"><g class="breathe">${head(id, m, { pj: true })}</g></g>`;
+  if (!b) return bedOne(one(a, ma, 100, 4), sheet, bl);
+  return `<svg class="bedv" viewBox="0 0 400 330" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-300 40H700V400H-300Z" fill="${sheet}"/><path d="M-300 -60H700V44Q200 62 -300 44Z" fill="#33262b"/><path d="M-300 30H700V44Q200 62 -300 44Z" fill="#22181c"/>`
+    + `<path d="M${f1(18 - near * -14)} 66Q100 40 ${f1(186 + near * 8)} 70Q204 130 188 196Q100 216 14 190Q0 120 ${f1(18 + near * 14)} 66Z" fill="#f4efe4"/><path d="M${f1(214 - near * 8)} 70Q300 40 382 66Q400 124 386 192Q300 216 212 196Q198 130 ${f1(214 - near * 8)} 70Z" fill="#e9e2d3"/>`
+    + one(a, { ...ma, gx: ma.closed ? 0 : near > .3 ? 1 : ma.gx }, 100 - gap, near > .15 ? tilt : -tilt * .8) + one(b, { ...mb, gx: mb.closed ? 0 : near > .3 ? -1 : mb.gx }, 100 + gap, near > .15 ? -tilt : tilt * .8)
+    + `<path d="M-300 ${232 - up * 20}Q-60 ${206 - up * 20} 90 ${226 - up * 26}T330 ${222 - up * 24}T700 ${214 - up * 20}V420H-300Z" fill="${bl}"/><path d="M-300 ${232 - up * 20}Q-60 ${206 - up * 20} 90 ${226 - up * 26}T330 ${222 - up * 24}T700 ${214 - up * 20}V${236 - up * 20}Q520 236 330 ${244 - up * 24}T90 ${248 - up * 26}T-300 ${254 - up * 20}Z" fill="#f4efe4"/><path d="M60 270Q120 262 170 292M300 262Q260 282 270 330M150 300Q200 290 240 320" stroke="#000" stroke-opacity=".16" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`;
+}
+const bedOne = (who, sheet, bl) => `<svg class="bedv" viewBox="0 0 400 330" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-300 40H700V400H-300Z" fill="${sheet}"/><path d="M-300 -60H700V44Q200 62 -300 44Z" fill="#33262b"/><path d="M-300 30H700V44Q200 62 -300 44Z" fill="#22181c"/><path d="M96 68Q200 36 306 70Q326 132 306 198Q200 220 94 196Q76 130 96 68Z" fill="#f4efe4"/>${who}<path d="M-300 212Q-60 186 90 200T330 198T700 194V420H-300Z" fill="${bl}"/><path d="M-300 212Q-60 186 90 200T330 198T700 194V216Q520 216 330 220T90 222T-300 234Z" fill="#f4efe4"/><path d="M60 250Q120 242 170 272M300 242Q260 262 270 310" stroke="#000" stroke-opacity=".16" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`;

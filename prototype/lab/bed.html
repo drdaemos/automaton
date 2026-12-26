@@ -1,0 +1,5 @@
+<body style="margin:0;background:#17323a;display:grid;grid-template-columns:repeat(3,390px);gap:6px"><style>svg{width:390px;height:330px}</style><script type="module">
+import {bedView,mood} from '/js/faces.js';
+const m=(x,o)=>mood(x,{sleep:.5},o);
+document.body.innerHTML=[['nadia','tom',.05,0],['iris','jonas',.5,.4],['priya','vera',1,.9]].map(([a,b,n,h])=>bedView(a,b,m([.2,.3,.1,.2,.1,.3],{heat:h,gx:-1}),m([.1,.1,.1,.2,.1,.1],{heat:h,gx:1,closed:n<.1}),n)).join('');
+</script>
