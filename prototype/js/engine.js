@@ -2,11 +2,12 @@
 // Every random draw is hash(seed, tick, person, salt), so two runs with the same
 // seed differ only where somebody acted differently. That makes the
 // "without you" comparison meaningful.
+import { startScene, endScene, beat } from './together.js';
 import { PLACES, SOLO, SOCIAL, BELIEFS, IDENTITIES, PROJECTS, PEOPLE } from './content.js';
 
 export const TPD = 96;            // ticks per day, one tick is 15 minutes
 export const NEEDS = ['sleep', 'food', 'desire'];
-const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x;
+export const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x;
 const sig = x => 1 / (1 + Math.exp(-x));
 const SALT = new Map();
 const saltN = s => { let h = SALT.get(s); if (h === undefined) { h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); SALT.set(s, h); } return h; };
@@ -38,7 +39,7 @@ const DEC = K.half.map(h => Math.pow(.5, 1 / h));
 
 export function makeWorld(seed, opts = {}) {
   const w = {
-    seed, t: 6 * 4, days: opts.days || 28, people: [], by: {}, events: [], news: [], plans: [],
+    seed, t: 6 * 4, days: opts.days || 28, people: [], by: {}, events: [], news: [], plans: [], scenes: [],
     k: { ...K, ...(opts.k || {}), mods: { ...(opts.mods || {}) } }, storm: null,
   };
   // one flood, one power cut, one fair. Which day they fall on is chance.
@@ -108,7 +109,7 @@ function gain(p, eff, k) {
 }
 
 // ---------------------------------------------------------------- beliefs
-function stance(p, keys) {
+export function stance(p, keys) {
   let pro = 0, con = 0, topPro = null, topCon = null, a = 0, b = 0;
   const bi = beliefIndex(p), acc = {};
   for (const k in keys) { const l = bi[k]; if (l) for (const [id, w] of l) acc[id] = (acc[id] || 0) + w * keys[k]; }
@@ -135,27 +136,32 @@ export const identities = p => Object.keys(IDENTITIES).map(id => ({ id, a: align
 
 // ---------------------------------------------------------------- options
 const near = (h, a, b) => h >= a && h < b;
-function openAt(place, t) {
-  const o = PLACES[place]; if (!o) return true; const h = hourOf(t);
-  return near(h, o.open[0], o.open[1]) || (o.open[1] > 24 && h < o.open[1] - 24);
+export function openAt(place, t) {
+  const o = PLACES[place]; if (!o) return true; const h = hourOf(t), d = dowOf(t), on = x => !o.days || o.days.includes((x + 7) % 7);
+  if (o.early && (d === 4 || d === 5) && (h >= o.early || h < 5)) return false; // on Friday and Saturday the Anchor shuts early and people move on
+  return near(h, o.open[0], o.open[1]) && on(d) || (o.open[1] > 24 && h < o.open[1] - 24 && on(d - 1));
 }
 export const isWorkday = (p, t) => p.job.on && p.d.job.days.includes(dowOf(t)) && !(dayOf(t) === p.w.flood);
+// Body clocks differ, and a free morning moves them. Hours after 21:30 at which this person's night begins.
+export const nightShift = (p, t) => { const early = hourOf(t) < 12, next = early ? t : t + TPD; return (p.d.owl || 0) + (isWorkday(p, next) ? 0 : 1.4); };
+export const toBed = (p, t) => { const h = hourOf(t); return (h < 12 ? h + 24 : h) - 21.5 - nightShift(p, t); }; // hours past this person's bedtime, negative before it
 const onShift = (p, t) => { const h = hourOf(t); return isWorkday(p, t) && h >= p.d.job.h[0] - .25 && h < p.d.job.h[1]; };
 const placeKey = (p, at) => at === homeOf(p) ? 'p:home' : at.startsWith('h:') ? 'p:visit' : 'p:' + at;
 
 function soloOptions(p, t, out) {
-  const h = hourOf(t), dow = dowOf(t), w = p.w;
+  const h = hourOf(t), dow = dowOf(t), w = p.w, late = h < 4.5;
   for (const id in J) {
     const a = J[id];
-    if (a.from !== undefined && h < a.from && !(h < 2 && a.from > 12)) continue;
+    if (a.from !== undefined && h < a.from && !(late && a.from > 12)) continue;
     if (a.until !== undefined && h >= a.until) continue;
-    if (a.days && !a.days.includes(dow)) continue;
-    if (a.cost && a.cost > p.money) continue;
-    if (id === 'sleep' && h < 21 && h >= 5 && p.need.sleep < .85) continue;
-    if (id === 'paint' || id === 'music') { if (!(p.b.making || p.proj.id === 'album' || p.proj.id === 'show' || tr(p, a.key).n)) { if (rnd(w.seed, dayOf(t), p.i, id) > .12) continue; } }
+    if (a.days && !a.days.includes(late && a.from > 12 ? (dow + 6) % 7 : dow)) continue;
+    if (a.secret && !(p.b.ownBed || p.b.ritual || p.b.letGo || p.tr[a.key]?.n > 0)) continue;   // you have to know it is there
+    if (a.cost && a.cost > p.money) continue; if (a.only && a.only !== p.id) continue;
+    if (id === 'sleep' && (h < 12 ? h >= 5 : toBed(p, t) < -.75) && p.need.sleep < .88) continue;
+    if (id === 'paint' || id === 'music') { if (!(p.b.making || p.proj.id === 'album' || p.proj.id === 'show' || p.proj.id === 'record' || tr(p, a.key).n)) { if (rnd(w.seed, dayOf(t), p.i, id) > .12) continue; } }
     if (id === 'swim' && (dayOf(t) === w.flood)) continue;
     for (let at of a.at) {
-      if (at === 'home') at = homeOf(p);
+      if (at === 'home') at = p.guest && p.at === p.guest && ['sleep', 'nap', 'scroll', 'smoke'].includes(id) ? p.guest : homeOf(p);
       else if (at === 'job') {
         if (!p.job.on) continue; at = p.d.job.at;
         if (a.late ? (isWorkday(p, t) ? h < p.d.job.h[1] - .1 || h > 21 : h < 9 || h > 18) : !onShift(p, t)) continue;
@@ -167,18 +173,23 @@ function soloOptions(p, t, out) {
       out.push({ id, a, at, solo: true });
     }
   }
+  const pl = p.plans.find(x => t >= x.t - 1 && t < x.t + 3 && !x.met && x.at[0] === 'h'); if (pl && pl.at !== p.at) out.push({ id: 'visit', a: J.visit, at: pl.at, solo: true });
 }
+const INBED = { chat: 1, hold: 1, confide: 1, comfort: 1, bed: 1, bedLead: 1, bedYield: 1, confront: 1, apologise: 1, flirt: 1, kiss: 1, joke: 1 };
+// something you know about someone that they would pay to keep quiet
+export const leverage = (p, q) => { for (const id in p.facts) { const e = p.w.events[id]; if (e.who.includes(q.id) && !e.who.includes(p.id) && (e.bet || e.kind === 'caught' || e.kind === 'secret' && e.weight > .75) && p.tr['w:' + q.id].rel[5] < .8) return e; } return null; };
 const SEX = { flirt: 1, kiss: 1, hold: 1, bed: 1, bedLead: 1, bedYield: 1 };
 export const isBed = id => id === 'bed' || id === 'bedLead' || id === 'bedYield';
-function busyFor(q, t) { return q.asleep || (q.act && (q.act.id === 'touchself' || (q.act.social && q.until > t) || (q.act.id === 'bath' && q.act.at !== undefined))); }
+function busyFor(q, t) { return q.asleep || q.scene || (q.act && (q.act.id === 'touchself' || (q.act.social && q.until > t) || (q.act.id === 'bath' && q.act.at !== undefined))); }
 function socialOptions(p, t, out, full) {
   const w = p.w, h = hourOf(t);
   for (const q of w.people) {
-    if (q === p || q.asleep) continue;
+    if (q === p || q.asleep || p.scene) continue;
     const here = q.at === p.at && p.at !== 'home', T = p.tr['w:' + q.id];
     if (here && !busyFor(q, t)) {
       for (const id in SOCIAL) {
-        const a = SOCIAL[id]; if (a.remote) continue;
+        const a = SOCIAL[id]; if (a.remote) continue; if (a.at && !a.at.includes(p.at)) continue; if (a.cost && p.money < a.cost) continue;
+        if ((p.inBed || q.inBed) && !(p.inBed && q.inBed && INBED[id])) continue; if (id === 'threat' && !leverage(p, q)) continue;
         if (a.heat && id !== 'hold' && !full && !oriented(q, p)) continue;   // a small town knows who likes whom
         if (a.heat && !oriented(p, q)) { if (id !== 'hold') continue; if (T.rel[5] < 1.2) continue; }
         if (id === 'confront' && !(T.hurt > .12)) continue;
@@ -194,10 +205,12 @@ function socialOptions(p, t, out, full) {
       }
     } else if (!here && near(h, 8, 23) && T.n > 1.5 && (full || (T.rel[5] > .12 && !onShift(p, t)))) {
       out.push({ id: 'text', a: SOCIAL.text, at: p.at, to: q });
-      if (h < 20 && !p.plans.some(x => dayOf(x.t) === dayOf(t))) for (const v of ['bar', 'river', 'cafe', homeOf(p)]) {
+      if ((h >= 21.5 || h < 3) && !q.scene && oriented(p, q) && oriented(q, p) && (full || lust(p, q) > .12)) { out.push({ id: 'photo', a: SOCIAL.photo, at: p.at, to: q }); if (!q.inBed || q.need.sleep < .8) out.push({ id: 'uup', a: SOCIAL.uup, at: p.at, to: q }); }
+      if (h < 20 && !p.plans.some(x => dayOf(x.t) === dayOf(t))) for (const v of ['bar', 'river', 'cafe', homeOf(p), 'club']) {
+        if (v === 'club' && !openAt('club', dayOf(t) * TPD + 91)) continue;
         if (!full && rnd(w.seed, t, p.i * 13 + q.i, 'ven' + v[0]) > .3) continue;
-        const when = v === 'cafe' ? 16 : 19.5;
-        if (h > when - 1.5 || h < when - 9) continue;
+        const when = v === 'cafe' ? 16 : v === 'club' ? 22.5 : 19.5;
+        if (h > when - 1.5 || h < when - (v === 'club' ? 12 : 9)) continue;
         if (p.d.job && isWorkday(p, t) && p.d.job.h[1] > when) continue;
         if (v[0] === 'h' && p.d.spouse && oriented(p, q)) continue;
         out.push({ id: 'invite', a: SOCIAL.invite, at: p.at, to: q, venue: v, when: dayOf(t) * TPD + when * 4 });
@@ -205,7 +218,7 @@ function socialOptions(p, t, out, full) {
     }
   }
 }
-function bedPlace(p, q) {
+export function bedPlace(p, q) {
   const free = x => !(x.d.spouse && x.d.spouse !== p.id && x.d.spouse !== q.id);
   return free(p) ? homeOf(p) : free(q) ? homeOf(q) : 'h:car';
 }
@@ -241,7 +254,7 @@ export function expectYes(p, o) {
   const warm = (T.yes + 1.1) / (T.asked + 2), hot = (T.hotYes || 0) / ((T.hotAsk || 0) + 1.5);
   let e = clamp(warm + .3 - a.bold * .75 + closeness(p, o.to) * .3, .04, .97);
   if (a.heat && o.to.id !== p.d.spouse) e = clamp(e * .35 + hot * (1.05 - a.bold * .4) + (a.bold < .5 ? .28 : 0), .03, .95);
-  return e;
+  return o.ease ? clamp(e + o.ease, .03, .97) : e;
 }
 
 // ---- how much does this person want this, right now, and why -----------
@@ -251,11 +264,11 @@ export function weigh(p, o, t, asTarget) {
   let v = 0, quick = 0;
   const other = asTarget ? o.from : o.to;
   // 1 needs
-  const need = a.need || (o.id === 'invite' ? null : null);
+  const need = a.need || a.hope; // hope: what it might lead to, counted when deciding, not when doing
   if (need) for (const n in need) {
     const u = p.need[n], after = clamp(u + need[n], 0, 1);
     let x = k.need[n] * (u * u - after * after);
-    if (n === 'sleep' && need[n] < -.5) { const h = hourOf(t); x *= h >= 21.5 || h < 5 ? 1.35 : h < 9 ? .75 : .3; }
+    if (n === 'sleep' && need[n] < -.5) { const h = hourOf(t); const late = toBed(p, t); x *= h >= 5 && h < 9 ? .75 : h >= 9 && h < 18 ? .3 : late >= 0 ? 1.35 : late > -1.5 ? .7 : .35; }
     if (n === 'desire' && other) x *= clamp(.25 + lust(p, other) * 1.6, 0, 1.5);
     quick += add('need', x, n); v += x;
   }
@@ -288,6 +301,7 @@ export function weigh(p, o, t, asTarget) {
     v += add('project', k.project * care * patience * (.32 + .7 * idle) * (a.key === 'a:work' ? .3 : 1), p.proj.id);
   }
   // 6 duties: shifts and promises
+  if (a.pay) v += add('duty', .4 + .3 * (p.b.reliable?.s || 0), 'job');
   if (a.job && onShift(p, t)) v += add('duty', k.duty * (.7 + .4 * (p.b.reliable?.s || 0)) * (a.job < 1 ? .72 : 1), 'job');
   const plan = p.plans.find(x => t >= x.t - 1 && t < x.t + 3 && !x.met);
   if (plan && o.at === plan.at && !asTarget) v += add('duty', .5 + .4 * (p.b.reliable?.s || 0) * .5, 'plan');
@@ -295,6 +309,13 @@ export function weigh(p, o, t, asTarget) {
   if (o.solo) {
     const T = p.tr[a.key]; if (T?.sat > .02 && o.id !== 'sleep') v += add('sated', -k.sated * T.sat, a.key);
     if (a.cost) v += add('money', -.9 * a.cost / (p.money + 12), null);
+    if (a.crash) v += add('later', -.24 * a.crash * patience, null); if (a.q.law) v += add('law', -.13 * a.q.law * (1 + Math.max(0, felt(p, 2))), null);
+    if (a.key === 'a:drink' && p.drinks > 2) v += add('later', -.05 * (p.drinks - 2) * patience, null);
+    if (p.inBed && !BEDS[o.id]) v += add('trip', -.16, 'bed');
+    if (o.at !== p.at && NIGHTOUT[o.at] && (hourOf(t) >= 18 || hourOf(t) < 4)) { // in the evening you know who is out, and that is half the reason to go
+      let best = null, sum = 0, bv = 0; for (const q of p.w.people) if (q !== p && q.at === o.at && !q.asleep) { const T = p.tr['w:' + q.id], x = Math.max(0, .5 * T.pull + .22 * Math.max(0, T.rel[5]) + .05 - .8 * T.hurt); sum += x; if (x > bv) { bv = x; best = q.id; } }
+      if (best) v += add('company', Math.min(.42, sum) * NIGHTOUT[o.at] * (p.b.alone ? .5 : 1), best);
+    }
     if (o.at !== p.at) v += add('trip', -.05 - .12 * Math.max(0, p.need.sleep - .5) - (hourOf(t) < 6 || hourOf(t) > 23 ? .12 : 0), o.at);
     if (!a.job && !a.need?.food && id0(o.id) && onShift(p, t)) v += add('duty', -.3, 'job');
     if (a.need?.sleep > 0) v += add('tired', -Math.max(0, p.need.sleep - .45) * a.need.sleep * 7, null);
@@ -311,6 +332,8 @@ export function weigh(p, o, t, asTarget) {
   }
   return { ...o, v, quick, why, pred, yes, st, keys };
 }
+const NIGHTOUT = { bar: .3, club: 1.3, boathouse: 1 };
+const BEDS = { sleep: 1, scroll: 1, touchself: 1, sleeper: 1, swipe: 1 };
 const id0 = id => id !== 'coffee';
 const id2soft = id => id === 'apologise';
 const crowdAt = p => p.w.people.filter(q => q !== p && q.at === p.at).length;
@@ -325,11 +348,11 @@ function expected(p, o, keys, asTarget) {
 }
 // desire decides whether touch is thrilling or uncomfortable;
 // trust decides whether giving up control is a relief or a threat
-function shapeHeat(p, other, o, e, asTarget) {
+export function shapeHeat(p, other, o, e, asTarget) {
   const l = lust(p, other), m = clamp(.25 + l * 1.7, -.5, 1.5), a = o.a;
   if (o.id !== 'hold' || oriented(p, other)) { e[0] *= Math.max(.1, m); e[1] *= Math.max(-.3, m); if (l < 0) { e[2] += .15; e[3] -= .1; } }
 }
-function shapePower(p, other, keys, e) {
+export function shapePower(p, other, keys, e) {
   const y = keys['q:yield'] || 0, trust = clamp(p.tr['w:' + other.id].rel[5] / 1.6 + p.tr['w:' + other.id].rel[3] * .25, 0, 1.1);
   if (y) { const s = taste(p, 'q:yield') ** 2; e[3] += y * (.32 * trust * s - .07); e[2] += y * (.05 - .16 * trust * s); e[1] += y * .07 * trust * s; }
   const l = keys['q:lead'] || 0; // being trusted with someone feels good to some and like a burden to others
@@ -364,7 +387,7 @@ export function comply(p, o, best, times = 0) {
   return { p: sig((.8 + times * .55 - fight) * 6), belief: b.belief, fight };
 }
 
-function choose(p, t, list) {
+export function choose(p, t, list) {
   let held = null;
   for (let i = 0; i < Math.min(list.length, 6); i++) {
     const o = list[i], b = brake(p, o);
@@ -375,7 +398,7 @@ function choose(p, t, list) {
 }
 
 // ---------------------------------------------------------------- effects
-function push(p, eff, scale = 1) {
+export function push(p, eff, scale = 1) {
   const d = [0, 0, 0, 0, 0, 0];
   for (let c = 0; c < 6; c++) {
     let x = eff[c] * p.recv[c] * scale;
@@ -386,9 +409,9 @@ function push(p, eff, scale = 1) {
   return d;
 }
 // file an experience: compare it with what was expected and credit whatever was there
-function learn(p, o, keys, pred, d, worth, scale = 1) {
+export function learn(p, o, keys, pred, d, worth, scale = 1, unit = 1) {
   const k = p.w.k, t = p.w.t; let sum = 0; for (const x in keys) sum += Math.min(1, keys[x]);
-  const n = p.recv, burst = Math.max(0, d[0]) , err = d.map((x, c) => x - pred[c] * 1);
+  const n = p.recv, burst = Math.max(0, d[0] / unit), err = d.map((x, c) => x / unit - pred[c]);
   const surprise = clamp(worth - (o.vexp || 0), -1, 1); let best = null, bs = 0;
   for (const key in keys) {
     const T = tr(p, key), wgt = Math.min(1, keys[key]) / Math.max(1, sum * .55); void n;
@@ -397,7 +420,7 @@ function learn(p, o, keys, pred, d, worth, scale = 1) {
     for (let c = 0; c < 6; c++) {
       const step = k.learn * wgt * err[c] * scale; if (key[0] !== 'p' && Math.abs(step) > bs) { bs = Math.abs(step); best = { key, c, up: step > 0, size: bs }; }
       T.d[c] = clamp(T.d[c] + step, -.5, .5);
-      T.rel[c] += d[c] * Math.min(1, keys[key]) * .5 * scale;
+      T.rel[c] += d[c] * Math.min(1, keys[key]) * .5 * (unit < 1 ? .8 : scale);
     }
     // wanting moves up quickly towards the size of the dopamine burst, and down slowly
     const aim = clamp(burst * 1.35 + Math.max(0, surprise) * .5, 0, 1), up = aim > T.pull;
@@ -407,25 +430,25 @@ function learn(p, o, keys, pred, d, worth, scale = 1) {
   }
   return best; // the biggest thing this moment taught, for the screen
 }
-function remember(p, m) {
+export function remember(p, m) {
   m.t = p.w.t; m.day = dayOf(p.w.t); m.at = m.at || p.at;
   m.inten = m.d.reduce((a, x) => a + Math.abs(x), 0) + (m.first ? .4 : 0) + (m.extra || 0);
   p.mem.push(m); if (p.mem.length > 420) { p.mem.sort((a, b) => b.inten - a.inten); p.mem.length = 300; p.mem.sort((a, b) => a.t - b.t); }
   p.heads[m.day] = !p.heads[m.day] || p.heads[m.day].inten < m.inten ? m : p.heads[m.day];
   return m;
 }
-const worthOf = (p, d) => gain0(p, d);
+export const worthOf = (p, d) => gain0(p, d);
 function gain0(p, d) { // value of what just happened, judged from the state before it
   const k = p.w.k; let v = 0; for (let c = 0; c < 6; c++) { const f = felt(p, c), a = k.ideal[c] - (f - d[c]), b = k.ideal[c] - f; v += k.weight[c] * (a * a - b * b); } return v;
 }
 
 // ---------------------------------------------------------------- news and secrets
-function event(w, e) {
+export function event(w, e) {
   e.t = w.t; e.id = w.events.length; e.seen = e.seen || []; w.events.push(e);
   for (const id of e.seen) know(w.by[id], e, null);
   return e;
 }
-function know(p, e, via) {
+export function know(p, e, via) {
   if (p.facts[e.id]) return; p.facts[e.id] = { t: p.w.t, via };
   if (e.who.includes(p.id)) return;
   // hearing about it lands through what you believe and who it concerns
@@ -445,29 +468,66 @@ function know(p, e, via) {
     }
   }
 }
-function pickNews(p, q) {
+export function pickNews(p, q) {
   let best = null, bs = 0;
   for (const id in p.facts) {
     const e = p.w.events[id], f = p.facts[id];
     if (q.facts[id] || p.w.t - e.t > TPD * 6 || e.who.includes(q.id) || e.dull) continue;
-    if (e.who.includes(p.id) && e.heat > .4) continue;
+    if (e.who.includes(p.id) && e.heat > .4 && !(e.kind === 'photo' && p.tr['w:' + e.who.find(x => x !== p.id)].hurt > .25)) continue;
     const s = e.weight * (1 - (p.w.t - e.t) / (TPD * 7)); if (s > bs) { bs = s; best = e; } void f;
   }
   return best;
 }
 
+// ---------------------------------------------------------------- the bed
+export function fallAsleep(p, at) {
+  const t = p.w.t; p.asleep = true; p.inBed = true; p.at = at; p.act = { id: 'sleep', a: J.sleep, at, start: t, note: {} };
+  p.until = t + Math.round(clamp(14 + p.need.sleep * 22 - Math.max(0, felt(p, 2)) * 7, 12, 34)); p.sleepQ = 1 - .3 * clamp(p.buzz || 0, 0, 1) - .3 * Math.max(0, felt(p, 2));
+}
+// being tired helps, a racing head does not
+export const dropOff = p => sig((p.need.sleep * 2.4 - .1 - 2.2 * Math.max(0, felt(p, 2) - .06) + 1.1 * felt(p, 3) + .16 * (p.awake || 0)) * 2.6);
+const dropsOff = p => rnd(p.w.seed, p.w.t, p.i, 'drop') < dropOff(p);
+// lying awake, the strongest thing of the last days comes back, with some of what it felt like
+function lieAwake(p, o, info) {
+  const w = p.w, t = w.t, pre = feltAll(p); p.inBed = true; p.at = o.at; p.awake = (p.awake || 0) + 1; p.until = t + 1; p.act = { id: 'sleep', a: o.a, at: p.at, start: t, note: {} };
+  let m = null, bs = 0; for (let i = p.mem.length - 1; i >= 0 && p.mem[i].t > t - TPD * 4; i--) { const x = p.mem[i], z = x.inten * (x.worth < 0 || x.guilt > .1 || x.kind === 'hurt' || x.yes === false ? 1.5 : .8) * (.6 + .8 * rnd(w.seed, t, i, 'rum')) - (x.rum || 0) * .7; if ((x.who || x.guilt > .1 || x.win || x.kind !== 'solo') && z > bs) { bs = z; m = x; } }
+  const d = push(p, m ? m.d.map((x, c) => x * .16 + (c === 2 ? .015 : 0)) : [0, 0, .02, 0, -.02, -.02]); if (m) { m.rum = (m.rum || 0) + 1; if (m.who) { const T = tr(p, 'w:' + m.who); for (let c = 0; c < 6; c++) T.rel[c] += d[c] * .3; if (m.d[0] > .2) T.pull = clamp(T.pull + .012, 0, 1); } }
+  p.log.push({ t, id: 'awake', at: p.at });
+  return { type: 'did', p, o, d, pre, post: feltAll(p), first: false, guilt: 0, note: { awake: p.awake, about: m }, mile: 0, others: w.people.filter(q => q !== p && q.at === p.at && !q.asleep), worth: 0, info, lesson: null };
+}
+// a dream is two memories and whoever is on your mind, put together wrong
+function dream(p) {
+  const w = p.w, day = dayOf(w.t), L = p.mem.filter(m => m.day >= day - 5 && m.kind !== 'scene' && m.t < w.t).map(m => [m.inten * (.5 + rnd(w.seed, w.t, p.i, 'dr' + m.t + m.act)) / (1 + 2 * (m.drm || 0)), m]).sort((a, b) => b[0] - a[0]); if (L.length < 2 || p.need.sleep > .9) return null;
+  const a = L[0][1], b = (L.slice(1).find(x => x[1].act !== a.act && x[1].who !== a.who) || L[1])[1]; let who = null, bp = .12; for (const q of w.people) if (q !== p && tr(p, 'w:' + q.id).pull > bp) { bp = tr(p, 'w:' + q.id).pull; who = q.id; }
+  a.drm = (a.drm || 0) + 1; b.drm = (b.drm || 0) + 1; const d = a.d.map((x, c) => (x + b.d[c]) * .12); push(p, d); if (who && d[0] + d[1] > .05) tr(p, 'w:' + who).pull = clamp(tr(p, 'w:' + who).pull + .02, 0, 1);
+  return { a, b, who, d, k: Math.floor(rnd(w.seed, w.t, p.i, 'drk') * 997) };
+}
+// the morning after: what went in last night comes out
+function morningAfter(p) {
+  const b = clamp((p.buzzTop || 0) - .45, 0, 1), c = p.crash || 0, r = { hang: b, crash: c, blur: (p.buzzTop || 0) > 1.12, awake: p.awake || 0 };
+  if (b > .05) push(p, [-.12, -.22, .16, -.26, -.18, -.04], b * 1.5); if (c > .1) push(p, [-.32, -.36, .05, -.16, -.55, -.14], Math.min(1.3, c)); p.crash = c > .1 ? c * .4 : 0; p.buzzTop = 0; p.awake = 0; return r;
+}
+export function caught(w, p, act, withIds) {
+  push(p, [-.1, -.3, .6, -.35, -.45, -.2]); p.money -= Math.min(Math.max(p.money, 0), 40); const pol = w.by.priya; const e = event(w, { kind: 'caught', who: [p.id, ...withIds], act, weight: 1, seen: [p.id, ...withIds, ...(pol ? [pol.id] : [])], at: p.at });
+  remember(p, { kind: 'caught', act, about: e.id, d: [-.1, -.3, .6, -.35, -.45, -.2], extra: 1 }); tr(p, 'q:law').hurt = clamp(tr(p, 'q:law').hurt + .5, 0, 1); return e;
+}
+// the best thing they could be doing on their own, used to decide when to leave
+export function bestSolo(p, t) { const l = []; soloOptions(p, t, l); let b = null; for (const o of l) { const r = weigh(p, o, t); if (!b || r.v > b.v) b = r; } return b; }
+
 // ---------------------------------------------------------------- doing things
 function doSolo(p, o, info) {
-  const w = p.w, a = o.a, t = w.t, k = w.k; const T = tr(p, a.key), first = T.n === 0 && T.first < 0;
+  if (o.id === 'sleep' && !dropsOff(p)) return lieAwake(p, o, info);
+  const w = p.w, a = o.a, t = w.t, k = w.k; const T = tr(p, a.key), first = T.n === 0 && T.first < 0; if (!BEDS[o.id]) p.inBed = false;
   if (o.at !== p.at) { p.at = o.at; }
   const pre = feltAll(p);
   let eff = a.eff.slice(), scale = 1; const note = {};
   if (a.vary) { const r = rnd(w.seed, t, p.i, 'vary') - .42; eff[0] += r * .28 * a.vary; eff[4] += r * .3 * a.vary; eff[1] += r * .16 * a.vary; note.flow = r; }
   if (a.gamble) {
-    const r = rnd(w.seed, t, p.i, 'slot'), win = r > .985 ? 90 : r > .88 ? 26 : r > .72 ? 12 : 0; p.money += win; note.win = win;
+    const r = rnd(w.seed, t, p.i, 'slot'), win = a.gamble > 1 ? (r > .9 ? 110 : r > .62 ? 45 : r > .5 ? 20 : 0) : r > .985 ? 90 : r > .88 ? 26 : r > .72 ? 12 : 0; p.money += win; note.win = win;
     eff = win ? [.45 + win / 200, .3, .3, .02, .16, 0] : [.12, -.05, .12, -.05, -.08, 0];
   }
-  if (a.cost) p.money -= a.cost;
+  if (a.cost) p.money -= a.cost; if (a.pay) p.money += a.pay; if (a.crash) p.crash = (p.crash || 0) + a.crash;
+  if (a.crime && rnd(w.seed, t, p.i, 'crime') < a.crime) { note.caught = true; caught(w, p, o.id, []); }
   if (a.job) { // alertness helps up to a point, tiredness hurts
     const n = felt(p, 2), q = clamp(1 - Math.abs(n - .25) * .9 - Math.max(0, p.need.sleep - .3) * .9 - drunk(p) * .8 + .15 * felt(p, 0), .05, 1.15) * a.job;
     p.job.perf += (q - p.job.perf) * .06; note.q = q; p.money += p.d.job.pay * .4 * (p.job.rank ? 1.3 : 1);
@@ -485,7 +545,7 @@ function doSolo(p, o, info) {
   void scale;
   for (const n in a.need || {}) if (n !== 'sleep' || a.need[n] > -.5) p.need[n] = clamp(p.need[n] + a.need[n], 0, 1);
   if (a.drip) (p.drip ||= []).push({ e: a.drip.map(x => x * ts), n: 14 });
-  if (a.key === 'a:drink') { p.buzz = clamp((p.buzz || 0) + .3, 0, 1.2); p.drinks = (p.drinks || 0) + 1; }
+  if (a.key === 'a:drink') { p.buzzTop = Math.max(p.buzzTop || 0, (p.buzz || 0) + .3); p.buzz = clamp((p.buzz || 0) + .3, 0, 1.2); p.drinks = (p.drinks || 0) + 1; }
   const worth = worthOf(p, d) + needWorth(p, a.need, pre);
   o.vexp = o.why.reduce((s, x) => s + (x.kind === 'chem' || x.kind === 'need' ? x.v : 0), 0);
   const lesson = learn(p, o, o.keys, o.pred, d, worth);
@@ -502,7 +562,7 @@ function doSolo(p, o, info) {
   }
   const m = remember(p, { kind: 'solo', act: o.id, d, worth, first, guilt, win: note.win, extra: (mile ? 1 : 0) + (note.win > 20 ? .5 : 0) + guilt * .4 });
   p.act = { id: o.id, a, at: p.at, note, start: t }; p.until = t + a.dur; p.today[a.key] = (p.today[a.key] || 0) + 1; p.count[a.key] = (p.count[a.key] || 0) + 1;
-  if (o.id === 'sleep') { p.asleep = true; p.until = t + Math.round(clamp(14 + p.need.sleep * 22 - Math.max(0, felt(p, 2)) * 7, 12, 34)); p.sleepQ = 1 - .3 * clamp(p.buzz || 0, 0, 1) - .3 * Math.max(0, felt(p, 2)); }
+  if (o.id === 'sleep') fallAsleep(p, p.at);
   if (guilt > .3) event(w, { kind: 'slip', who: [p.id], act: o.id, belief: o.st.topCon, weight: guilt * .8, seen: [p.id, ...others.map(q => q.id)], at: p.at, dull: guilt < .4 });
   p.log.push({ t, id: o.id, at: p.at });
   return { type: 'did', p, o, d, pre, post: feltAll(p), first, guilt, note, mile, others, worth, mem: m, info, lesson };
@@ -519,14 +579,14 @@ function doSocial(p, o, yes, info, r) {
   const others = w.people.filter(x => x !== p && x !== q && x.at === p.at && !x.asleep);
   let ep, eq; const rap = w.rapport[p.i][q.i], note = {};
   if (yes) {
-    if (isBed(o.id)) { p.at = q.at = o.at; }
+    if (isBed(o.id)) { p.at = q.at = o.at; } if (o.id === 'uup') { p.at = q.at = bedPlace(p, q); }
     ep = a.a.slice(); eq = a.b.slice();
     if (a.heat) { shapeHeat(p, q, o, ep); shapeHeat(q, p, from, eq); }
     shapePower(p, q, kp, ep); shapePower(q, p, kq, eq);
     ep[1] += rap * .16; eq[1] += rap * .16; ep[3] += rap * .1; eq[3] += rap * .1; ep[5] += rap * .06; eq[5] += rap * .06;
     // moods are catching
     const mq = felt(q, 1) * .1, mp = felt(p, 1) * .1; ep[1] += mq; eq[1] += mp;
-    if (a.calm) { p.need.desire = clamp(p.need.desire - .9, 0, 1); q.need.desire = clamp(q.need.desire - .9, 0, 1); }
+    if (a.calm && !isBed(o.id)) { p.need.desire = clamp(p.need.desire - .9, 0, 1); q.need.desire = clamp(q.need.desire - .9, 0, 1); }
     if (a.stoke) { p.need.desire = clamp(p.need.desire + a.stoke * (1 + lust(p, q)), 0, 1); q.need.desire = clamp(q.need.desire + a.stoke * (1 + lust(q, p)), 0, 1); }
     if (o.id === 'apologise') { U.hurt *= .45; } if (o.id === 'confront') { T.hurt *= .6; U.hurt = clamp(U.hurt + .1, 0, 1); }
     if (o.id === 'gossip') { note.news = pickNews(p, q); if (note.news) know(q, note.news, p.id); }
@@ -538,9 +598,11 @@ function doSocial(p, o, yes, info, r) {
   }
   const gp = o.st.con > .15 && yes ? o.st.con : 0, gq = stq.con > .15 && yes ? stq.con : 0;
   ep[4] += .06 * o.st.pro - .24 * gp; eq[4] += .06 * stq.pro - .24 * gq; ep[2] += .08 * gp; eq[2] += .08 * gq;
-  const d = push(p, ep), dq = push(q, eq), worth = worthOf(p, d), wq = worthOf(q, dq);
+  if (yes && a.drink) for (const x of [p, q]) { x.buzz = clamp((x.buzz || 0) + .27, 0, 1.3); x.buzzTop = Math.max(x.buzzTop || 0, x.buzz); x.drinks = (x.drinks || 0) + 1; } if (yes && a.cost) p.money -= a.cost; if (yes && a.key) for (const x of [p, q]) { x.today[a.key] = (x.today[a.key] || 0) + 1; x.count[a.key] = (x.count[a.key] || 0) + 1; }
+  if (o.id === 'threat') { note.about = leverage(p, q); const pay = Math.min(30, Math.max(0, q.money)); q.money -= pay; p.money += pay; note.pay = pay; U.hurt = clamp(U.hurt + .5, 0, 1); }
+  const un = a.remote ? 1 : .5, d = push(p, ep, un), dq = push(q, eq, un), worth = worthOf(p, d) / un, wq = worthOf(q, dq) / un;
   o.vexp = o.why.reduce((s, x) => s + (x.kind === 'chem' ? x.v : 0), 0); const exQ = r ? r.v * .6 : 0;
-  const lesson = learn(p, o, kp, o.pred, d, worth), lessonQ = learn(q, { vexp: exQ }, kq, r ? r.pred : a.b, dq, wq);
+  const lesson = learn(p, o, kp, o.pred, d, worth, un, un), lessonQ = learn(q, { vexp: exQ }, kq, r ? r.pred : a.b, dq, wq, un, un);
   const heat = yes ? (a.heat || 0) : 0, bet = (p.d.spouse && p.d.spouse !== q.id) || (q.d.spouse && q.d.spouse !== p.id);
   const m = remember(p, { kind: 'social', act: o.id, who: q.id, me: 1, yes, d, worth, first: met && yes, guilt: gp, extra: heat * .8 + gp * .4, topic: note.topic, about: note.news?.id });
   const mq2 = remember(q, { kind: 'social', act: o.id, who: p.id, me: 0, yes, d: dq, worth: wq, first: met && yes, guilt: gq, extra: heat * .8 + gq * .4, topic: note.topic, about: note.news?.id });
@@ -549,14 +611,14 @@ function doSocial(p, o, yes, info, r) {
     q.act = { id: o.id, a, at: q.at, social: true, with: p.id, start: t, passive: true }; q.until = Math.max(isBed(o.id) && yes ? 0 : 0, t + a.dur);
     if (yes) { p.met[q.id] = t; q.met[p.id] = t; }
   } else { p.act = { id: o.id, a, at: p.at, social: true, start: t, with: q.id }; p.until = t + 1; }
-  if ((heat > .5 || o.id === 'confront') && !(heat && !bet && isBed(o.id) && p.d.spouse === q.id && !met)) {
-    event(w, { kind: heat ? 'heat' : 'fight', who: [p.id, q.id], act: o.id, heat, bet: !!bet, first: met, weight: heat ? .45 + heat * .4 + (bet ? .5 : 0) : .5, dull: p.d.spouse === q.id && heat > 0, seen: [p.id, q.id, ...(isBed(o.id) ? [] : others.map(x => x.id))], at: p.at });
+  if ((heat > .5 && !isBed(o.id) && o.id !== 'uup' || o.id === 'confront' || o.id === 'threat') && !(heat && !bet && isBed(o.id) && p.d.spouse === q.id && !met)) {
+    event(w, { kind: o.id === 'photo' ? 'photo' : o.id === 'threat' ? 'threat' : heat ? 'heat' : 'fight', who: [p.id, q.id], act: o.id, heat, bet: !!bet, first: met, weight: heat ? .45 + heat * .4 + (bet ? .5 : 0) : .5, dull: p.d.spouse === q.id && heat > 0, seen: [p.id, q.id, ...(isBed(o.id) ? [] : others.map(x => x.id))], at: p.at });
   }
   p.log.push({ t, id: o.id, at: p.at, to: q.id, yes }); q.log.push({ t, id: o.id, at: q.at, from: p.id, yes });
   return { type: 'social', p, q, o, yes, d, dq, pre, preQ, post: feltAll(p), postQ: feltAll(q), note, others, guilt: gp, guiltQ: gq, first: met && yes, worth, worthQ: wq, mem: m, memQ: mq2, info, heat, bet, lesson, lessonQ };
 }
 // people bring up who they are; the other person hears it through how close they feel
-function topic(p, q, ep, eq, note) {
+export function topic(p, q, ep, eq, note) {
   const w = p.w; let best = null, bs = .1;
   for (const id in p.b) { if (BELIEFS[id].fact) continue; let s = p.b[id].s * .5; for (const i in IDENTITIES) if (IDENTITIES[i].has[id]) s += alignment(p, i) ** 2 * .8; s *= .3 + rnd(w.seed, w.t, p.i * 13 + q.i, id); if (id === 'guarded') continue; if (s > bs) { bs = s; best = id; } }
   if (!best) return; note.topic = best;
@@ -568,14 +630,15 @@ function topic(p, q, ep, eq, note) {
 }
 
 // how the other person answers
-export function answer(q, o, t) {
-  const p = o.from, r = weigh(q, o, t, true), u = rnd(q.w.seed, t, q.i, 'ans' + o.id + p.id);
+export function answer(q, o, t, tt = t) {
+  const p = o.from, r = weigh(q, o, t, true), u = rnd(q.w.seed, tt, q.i, 'ans' + o.id + p.id);
   let need = .02 + (o.a.bold || 0) * .1; if (o.a.hostile) return { r, yes: true, p: 1, v: r.v };
   if (o.a.heat && !oriented(q, p) && o.id !== 'hold') return { r, yes: false, p: 0, v: -1 };
   if (o.a.heat) need += .1 + .12 * o.a.heat - lust(q, p) * .35;
   if (isBed(o.id)) need += .12 - .2 * closeness(q, p);
+  if (o.ease) need -= o.ease * .55; if (o.a.heat >= .8 && drunk(q) > .85) return { r, yes: false, p: 0, v: -1 };
   if (o.id === 'invite') need += -.13 + (q.plans.some(x => dayOf(x.t) === dayOf(o.when)) ? 9 : q.d.job && isWorkday(q, t) && q.d.job.h[1] > hourOf(o.when) ? 9 : 0);
-  const b = brake(q, r), stop = b.stop > .02 && rnd(q.w.seed, t, q.i, 'abrake') < b.stop * .8;
+  const b = brake(q, r), stop = b.stop > .02 && rnd(q.w.seed, tt, q.i, 'abrake') < b.stop * .8;
   const pr = sig((r.v - need) * 11);
   return { r, yes: u < pr && !stop, p: pr * (1 - b.stop * .8), v: r.v - need, stopped: stop && u < pr ? b.belief : null };
 }
@@ -658,12 +721,13 @@ function night(p, out) {
   }
   // letting a dream sit costs a little self-respect
   const pj = PROJECTS[p.proj.id]; if (!p.proj.done && w.t - p.proj.last > TPD * 2.5) push(p, [0, 0, .04, -.03, -.14 * (p.b[pj.belief]?.s || .1), 0]);
-  if (out) out.push({ type: 'night', p, changes: ch, day });
+  if (out) out.push({ type: 'night', p, changes: ch, day, dream: p.asleep ? dream(p) : null });
 }
 
 function townEvents(w, out) {
   const day = dayOf(w.t), h = hourOf(w.t);
-  if (day === w.flood && h === 14) { // the river comes up, everyone carries sandbags with whoever is next to them
+  if (h === 23.5) for (const p of w.people) if (p.at !== homeOf(p) && p.at !== 'home') p.lateOut = day;
+  if (day === w.flood && h === 14) { for (const s of w.scenes.slice()) endScene(w, s, 'flood'); // the river comes up, everyone carries sandbags with whoever is next to them
     const list = w.people.filter(p => !p.asleep); const order = list.slice().sort((a, b) => rnd(w.seed, a.i, 77, 'fl') - rnd(w.seed, b.i, 77, 'fl'));
     for (let i = 0; i < order.length; i++) {
       const p = order[i], q = order[i % 2 ? i - 1 : (i + 1 < order.length ? i + 1 : i - 1)]; p.at = 'river'; p.asleep = false; const d = push(p, [.25, .1, .6, -.1, .22, .28]);
@@ -673,6 +737,30 @@ function townEvents(w, out) {
     }
     event(w, { kind: 'flood', who: [], weight: .2, seen: [], dull: true, at: 'river' });
   }
+}
+
+// ---------------------------------------------------------------- the voice
+// Ask the player, if there is one. They can push for another option, and the
+// person can refuse.
+export function* consult(p, tt, c, list, isMe, x) {
+  const w = p.w, t = w.t; let o = c.o, info = { list, held: c.held, brk: c.brk, forced: false }; if (!isMe) return { o, info };
+  let tries = 0;
+  while (true) {
+    const cmd = yield { type: 'decide', p, t, list, leaning: c.o, held: c.held, tries, balked: tries ? info.balked : null, scene: x.scene };
+    if (!cmd) break; // let them choose
+    const y = list.find(z => z.key === cmd.key) || x.full().find(z => z.key === cmd.key); if (!y) break;
+    if (y.key === c.o.key) { info.agreed = true; break; }
+    const cp = comply(p, y, list[0], tries), f = x.scene ? .5 : 1;
+    push(p, [0, 0, .05, -.03, -.02, 0], (.4 + clamp(cp.fight, 0, 1.6)) * f);
+    if (rnd(w.seed, tt, p.i, 'comply' + y.key + tries) < cp.p) { o = y; info.forced = true; info.fight = cp.fight; info.instead = c.o; break; }
+    tries++; info.balked = { o: y, belief: cp.belief }; if (tries > 5) break;
+  }
+  return { o, info };
+}
+export function persuade(q, an, yes, o, tt) {
+  if (yes && o.a.heat >= .8 && (an.v < -.16 || !an.r || an.p === 0)) return { ok: false };   // nobody can be talked into bed by a voice
+  const b = brake(q, an.r), fight = yes ? 1.1 * b.con * (b.strength || 0) + Math.max(0, -an.v) * .7 : Math.max(0, an.v) * .6;
+  push(q, [0, 0, .05, -.03, -.02, 0], (.4 + fight) * (o.move ? .5 : 1)); return { ok: rnd(q.w.seed, tt, q.i, 'complyA') < sig((.95 - fight) * 6) };
 }
 
 // ---------------------------------------------------------------- the run
@@ -699,44 +787,32 @@ export function* run(w, playerId) {
           // people wake when rested
           if (p.asleep && p.need.sleep < .03 && h > 5) p.until = t; else continue;
         }
-        if (p.asleep) { p.asleep = false; p.act = null; p.groggy = .16 + .1 * rnd(w.seed, t, p.i, 'grog'); if (p === me) yield { type: 'wake', p, day: dayOf(t) }; }
+        if (p.asleep) { p.asleep = false; p.inBed = false; p.act = null; const after = morningAfter(p); p.groggy = .16 + .1 * rnd(w.seed, t, p.i, 'grog'); if (p === me) yield { type: 'wake', p, day: dayOf(t), after, at: p.at, with: w.people.filter(q => q !== p && q.at === p.at).map(q => q.id) }; if (p.scene) continue; }
         p.act = p.act && p.act.social ? null : p.act;
         const list = rank(p, t); if (!list.length) { p.until = t + 1; continue; }
-        const c = choose(p, t, list); let o = c.o, info = { list, held: c.held, brk: c.brk, forced: false };
-        if (p === me) {
-          let tries = 0;
-          while (true) {
-            const cmd = yield { type: 'decide', p, t, list, leaning: o, held: c.held, tries, balked: tries ? info.balked : null };
-            if (!cmd) break; // let them choose
-            const x = list.find(y => y.key === cmd.key) || rank(p, t, true).find(y => y.key === cmd.key); if (!x) break;
-            if (x.key === c.o.key) { info.agreed = true; break; }
-            const cp = comply(p, x, list[0], tries);
-            push(p, [0, 0, .05, -.03, -.02, 0], .4 + clamp(cp.fight, 0, 1.6));
-            if (rnd(w.seed, t, p.i, 'comply' + x.key + tries) < cp.p) { o = x; info.forced = true; info.fight = cp.fight; info.instead = c.o; break; }
-            tries++; info.balked = { o: x, belief: cp.belief };
-            if (tries > 5) break;
-          }
-        }
+        const c = choose(p, t, list), { o, info } = yield* consult(p, t, c, list, p === me, { full: () => rank(p, t, true) });
         if (c.held && !info.forced) { const d = push(p, [0, 0, .07, -.05, .07 * c.held.con, 0]); void d; }
         if (o.solo) {
-          const beat = doSolo(p, o, info); arrive(w, p);
+          const beat = doSolo(p, o, info), dt = arrive(w, p) || (o.id === 'sleep' ? sharedBed(w, p) : null);
           if (o.id === 'service' || o.id === 'dance' || o.id === 'jam') void 0;
           if (!me || p === me) yield beat; else if (beat.guilt > .35 && beat.others.includes(me)) yield { type: 'saw', me, beat };
+          if (dt && me && (dt.a === me || dt.b === me)) yield { type: 'scene', s: dt, o: null, p: dt.a, q: dt.b };
         } else {
           const q = o.to, from = { ...o, from: p, to: undefined, solo: false }; let an = answer(q, from, t), yes = an.yes, forcedQ = false;
           if (q === me && !o.a.hostile) {
             const cmd = yield { type: 'answer', p: q, from: p, o, an, t };
-            if (cmd && cmd.yes !== undefined && cmd.yes !== yes) {
-              const b = brake(q, an.r), fight = cmd.yes ? 1.1 * b.con * (b.strength || 0) + Math.max(0, -an.v) * .7 : Math.max(0, an.v) * .6;
-              push(q, [0, 0, .05, -.03, -.02, 0], .4 + fight);
-              if (rnd(w.seed, t, q.i, 'complyA') < sig((.95 - fight) * 6)) { yes = cmd.yes; forcedQ = true; } else yield { type: 'balkA', p: q, from: p, o, want: cmd.yes };
-            }
+            if (cmd && cmd.yes !== undefined && cmd.yes !== yes) { if (persuade(q, an, cmd.yes, o, t).ok) { yes = cmd.yes; forcedQ = true; } else yield { type: 'balkA', p: q, from: p, o, want: cmd.yes }; }
           }
           const beat = doSocial(p, o, yes, { ...info, an, forcedQ }, an.r);
           if (!me || p === me || q === me) yield beat; else if (beat.others.includes(me) && (beat.heat > .3 || o.id === 'confront')) yield { type: 'saw', me, beat };
+          if (yes && !p.scene && !q.scene && (!o.a.remote || o.id === 'uup')) { // what one of them started, both of them are now in
+            const bed = isBed(o.id) || p.inBed && q.inBed, sc = startScene(w, p, q, p.at, { by: o.id, bed, near: isBed(o.id) ? .4 : o.a.heat ? .2 : 0, heat: isBed(o.id) ? .5 : o.id === 'uup' ? .4 : o.a.heat ? .2 * o.a.heat + .05 : 0, tense: o.a.hostile ? .55 : 0, lead: o.id === 'bedLead' || o.id === 'decide' ? .4 : o.id === 'bedYield' || o.id === 'defer' ? -.4 : 0 });
+            if (me && (p === me || q === me)) yield { type: 'scene', s: sc, o, p, q };
+          }
         }
         if (me && me.out) { while (me.out.length) yield me.out.shift(); }
       }
+      for (const sc of w.scenes.slice()) for (let k = 0; k < 3 && !sc.over; k++) { w.min = k * 5; yield* beat(w, sc, me, k); } w.min = 0;
       if (me && me.out) while (me.out.length) yield me.out.shift();
       w.t++;
       if (h === 23.75) yield { type: 'dayend', day: dayOf(t) };
@@ -745,7 +821,17 @@ export function* run(w, playerId) {
     if (w.days * TPD <= w.t) return; else { yield* run(w, playerId); return; }
   }
 }
-function arrive(w, p) { for (const pl of p.plans) if (w.t >= pl.t - 2 && w.t <= pl.t + 4 && p.at === pl.at) { (pl.here ||= []).includes(p.id) || pl.here.push(p.id); pl.met = pl.here.length > 1; } }
+// Two people who live, or are staying, under one roof: if the other one is nearly ready for bed too, they lie down together
+function sharedBed(w, p) {
+  const t = w.t, q = w.people.find(x => x !== p && x.at === p.at && !x.asleep && !x.scene && (x.d.home === p.d.home || x.guest === p.at || p.guest === p.at) && (x.until <= t + 1 || ['tv', 'scroll', 'read', 'sleep', 'snack', 'smoke', 'music'].includes(x.act?.id))); if (!q || p.scene) return null;
+  if (!q.inBed) { const l = []; soloOptions(q, t, l); const s = l.find(o => o.id === 'sleep'); if (!s) return null; let best = -9; for (const o of l) if (o !== s) best = Math.max(best, weigh(q, o, t).v); if (weigh(q, s, t).v < best - .22) return null; }
+  return startScene(w, p, q, p.at, { bed: true, by: 'bedtime' });
+}
+function arrive(w, p) {
+  for (const pl of p.plans) if (w.t >= pl.t - 2 && w.t <= pl.t + 4 && p.at === pl.at) { (pl.here ||= []).includes(p.id) || pl.here.push(p.id); pl.met = pl.here.length > 1;
+    if (pl.met && !pl.began) { const q = w.by[pl.who.find(x => x !== p.id)]; if (!q.scene && !p.scene && !q.asleep && q.at === p.at) { pl.began = true; return startScene(w, p, q, p.at, { date: true, by: 'date' }); } } }
+  return null;
+}
 
 // run a whole month with nobody pushing
 export function simulate(seed, opts = {}) { const w = makeWorld(seed, opts); if (opts.setup) opts.setup(w); const g = run(w, null); let r = g.next(); while (!r.done) { if (opts.on) opts.on(r.value, w); if (r.value.type === 'end') break; r = g.next(null); } return w; }
