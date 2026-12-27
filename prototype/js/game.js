@@ -8,7 +8,7 @@ import { scene, town, TOWN_AT, HOME_AT } from './scenes.js';
 import { label, offer, whyText, whyOne, tell, inside, clock, DOW, changeLine, relWords, memLine, keyName, placeName, newsLine, fill, pron, DONE, lessonLine, shortLine, tellMove, tellEnd, tellClue, whereLine, insideMove, sceneShort, dreamLine, afterLine, resetUsed } from './text.js';
 import { oneMonth, summary, grew, firstSplit } from './summary.js';
 
-const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow2';
+const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow3';
 const cap = s => s[0].toUpperCase() + s.slice(1), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CNAME = ['Dopamine', 'Endorphins', 'Noradrenaline', 'GABA', 'Serotonin', 'Oxytocin'], CQ = ['What matters right now?', 'How good does this feel?', 'How alert do I need to be?', 'Can I let go?', 'Am I doing OK, can I wait?', 'Who do I feel close to?'];
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, set(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)); } catch { /* private mode */ } }, del() { try { localStorage.removeItem(SAVE); } catch { /* same */ } } };
@@ -19,7 +19,7 @@ const FIRST = ['nadia', 'jonas', 'priya', 'ben', 'elias', 'iris', 'vera', 'tom',
 const POSTER = { nadia: '#d8553f', ben: '#e2b13c', elias: '#2c6d86', iris: '#d98a4f', tom: '#c9b28b', sofia: '#2f7a5c', marcus: '#8f4e31', kit: '#e9b7a9', lena: '#7a2f3d', dev: '#2c6d72', june: '#9fb9bf', ruth: '#45866c', vera: '#c98f8a', jonas: '#3f8f7a', priya: '#c9b48a', oskar: '#4d7384' };
 function choose(seed) {
   stop(); seed = seed || 1 + Math.floor(Math.random() * 9999); const s = store.get();
-  app.innerHTML = `<div class="choose"><div class="sky">${town(19.6)}</div><div class="intro"><h1>Merrow</h1><p>You are the voice in the back of someone’s head for 28 days.</p><p class="dim">They live by themselves: they get tired, thirsty, lonely, hopeful. You can push them. Whether they listen, and what they learn from it, is up to them.</p><p class="dim">For adults: sex, drink, drugs and bad decisions. The camera waits outside.</p>${s ? `<button class="solid" id="resume" style="margin-top:18px">Go back to ${PEOPLE.find(p => p.id === s.who).name}, day ${s.day + 1}</button>` : ''}</div>
+  app.innerHTML = `<div class="choose"><div class="sky">${town(19.6)}</div><div class="intro"><h1>Merrow</h1><p>You are the voice in the back of someone’s head for 28 days.</p><p class="dim">They live by themselves: they get tired, thirsty, lonely, hopeful. You can push them. Whether they listen, and what they learn from it, is up to them.</p><p class="dim">For adults: sex, drink, drugs and bad decisions. Sex is described in plain words and never shown.</p>${s ? `<button class="solid" id="resume" style="margin-top:18px">Go back to ${PEOPLE.find(p => p.id === s.who).name}, day ${s.day + 1}</button>` : ''}</div>
   <div class="rail" tabindex="0" aria-label="People you can be">${FIRST.map(id => { const p = PEOPLE.find(x => x.id === id); return `<div class="who"><div class="pic" style="background:${POSTER[id]}"><svg viewBox="0 10 200 230">${head(id, mood(p.base.map(x => x * 1.6 + .12), { sleep: .3 }, { gx: .3 }))}</svg></div><div class="txt"><h2>${p.name}, ${p.age}</h2><small>${p.job.title}</small><p>${p.line}</p><button class="go" data-who="${id}">Be ${p.name}</button></div></div>`; }).join('')}</div>
   <div class="foot dim"><p>Nothing here is scripted. Sixteen people run on the same few rules, with six brain chemicals each. The same town plays out differently every time you step in.</p><p><button id="reseed">Town ${seed}. Try another town</button></p></div></div>`;
   app.onclick = e => { const w = e.target.closest('[data-who]'); if (w) return start(seed, w.dataset.who, []); if (e.target.id === 'reseed') return choose(1 + Math.floor(Math.random() * 9999)); if (e.target.id === 'resume') return start(s.seed, s.who, s.log, s); };
@@ -214,7 +214,7 @@ function sceneMin() { const t = G.w.t + (G.w.min || 0) / 15; $('.when').innerHTM
 // both bodies, as near to each other as the moment is
 function sceneStage(o = {}) {
   const { s, q } = G.sc, me = G.me, v = o.view || s, bed = v.pose === 'bed', cast = $('.cast'), st = $('.stage'); $('.chips').innerHTML = '';
-  setBg(s.at, v.skin ? true : bed ? 'bed' : false); sceneMin(); st.classList.toggle('bedded', bed && !v.skin); st.style.setProperty('--heat', Math.max(0, v.heat - .1).toFixed(2)); st.style.setProperty('--tense', Math.max(0, v.tense - .15).toFixed(2)); st.classList.add('close');
+  setBg(s.at, v.skin && s.at !== 'h:car' && s.at !== 'boathouse' ? true : bed ? 'bed' : false); sceneMin(); st.classList.toggle('bedded', bed && !v.skin); st.style.setProperty('--heat', Math.max(0, v.heat - .1).toFixed(2)); st.style.setProperty('--tense', Math.max(0, v.tense - .15).toFixed(2)); st.classList.add('close');
   if (v.skin) { cast.innerHTML = ''; return; }
   const mm = Object.assign(o.mood || nv(me), { gx: 1 }), mq = Object.assign(o.moodQ || nv(q), { gx: -1 }); for (const m of [mm, mq]) { m.blush = Math.max(m.blush, v.heat * .8 - .15); if (v.near > .9 && v.heat > .75 && !bed) m.closed = 1; }
   if (bed) { cast.innerHTML = `<div class="bedwrap">${bedView(me.id, q.id, mm, mq, v.near)}</div>`; return; }
@@ -235,23 +235,24 @@ function sceneTurn(e) {
 }
 function askMove(e) {
   const c = G.sc, me = G.me, n = me.d.name, pr = pron(me); c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.sa = (G.sa || 0) + 1; G.lastAsk = G.beat; G.lastE = e; sceneStage(); if (e.held && charge(e.held.o) < .15) e.held = null;
-  const list = [e.leaning]; if (e.balked) list.push(e.balked.o); if (e.held) list.push(e.held.o); const uniq = list.filter((o, i) => list.findIndex(x => x.key === o.key) === i), cats = {}; for (const o of uniq) cats[o.a.cat] = 1;
-  for (const o of e.list.slice().sort((x, y) => y.v + charge(y) * .5 - x.v - charge(x) * .5)) { if (uniq.length >= (innerHeight < 900 && innerWidth < 900 ? 3 : 4)) break; if (uniq.some(x => x.key === o.key) || o.id === 'leave' || (cats[o.a.cat] || 0) >= 1 && uniq.length < 3 || (cats[o.a.cat] || 0) >= 2 || o.v < -.35) continue; uniq.push(o); cats[o.a.cat] = (cats[o.a.cat] || 0) + 1; }
+  const list = [e.leaning]; if (e.balked) list.push(e.balked.o); if (e.held) list.push(e.held.o); const uniq = list.filter((o, i) => list.findIndex(x => x.key === o.key) === i), cats = {}; for (const o of uniq) cats[catOf(o)] = 1;
+  for (const o of e.list.slice().sort((x, y) => y.v + charge(y) * .5 - x.v - charge(x) * .5)) { if (uniq.length >= (innerHeight < 900 && innerWidth < 900 ? 3 : 4)) break; if (uniq.some(x => x.key === o.key) || o.id === 'leave' || (cats[catOf(o)] || 0) >= 1 && uniq.length < 3 || (cats[catOf(o)] || 0) >= 2 || o.v < -.35) continue; uniq.push(o); cats[catOf(o)] = (cats[catOf(o)] || 0) + 1; }
   e.show = uniq; const last = c.lines[c.lines.length - 1]; let h = `What does ${n} do?`, s2 = tellClue(c.q, c.s, me);
   if (e.balked) { h = `${n} won’t.`; s2 = e.balked.belief ? `“${BELIEFS[e.balked.belief].t}.” You can push harder.` : 'You can push harder.'; } else if (e.held && e.held.con > .15) { h = `${n} wants to ${low(label(me, e.held.o))}.`; s2 = `${cap(pr[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pr[3]} out of it.`; }
   const lv = e.list.find(o => o.id === 'leave');
   $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(h)}</h2>${s2 ? `<p class="sub">${esc(s2)}</p>` : ''}${uniq.map(o => optHtml(o, e, o === e.leaning, e.held && o === e.held.o ? 'holding back' : e.balked && o === e.balked.o ? 'push harder' : '')).join('')}<div class="bar"><button class="ghost" id="allmoves">Something else</button>${lv && e.leaning !== lv ? '<button class="ghost" data-key="m:leave">Leave</button>' : ''}<button class="ghost" data-key="-">Let ${pr[1]} choose</button></div>`;
   G.on = k => { G.on = null; if (k !== '-' && !k.startsWith('m:')) { G.want = k; return decide({ key: 'm:leave' }); } decide(k === '-' ? null : { key: k }); };
 }
-const CATS = { talk: 'Talk', touch: 'Get closer', power: 'Who decides', use: 'Have something', do: 'Do something', go: 'Go somewhere', fight: 'Fight', bed: 'In bed', skin: 'Behind the curtain', after: 'After', end: 'End it' };
+const catOf = o => o.a.cat === 'sex' ? 'sx_' + o.a.grp : o.a.cat;
+const CATS = { talk: 'Talk', touch: 'Get closer', power: 'Who decides', use: 'Have something', do: 'Do something', go: 'Go somewhere', fight: 'Fight', bed: 'In bed', sx_clothes: 'Clothes', sx_warm: 'Warming up', sx_hands: 'Hands and mouths', sx_talk: 'Saying it', sx_control: 'Who is in charge', sx_practical: 'Practical', sx_sex: 'Having sex', sx_climax: 'Getting there, or stopping', after: 'After', end: 'End it' };
 function renderMoves() {
-  const e = G.lastE; if (!e?.scene || !G.on) return closeTab(); const by = {}; for (const o of e.list.slice().sort((a, b) => b.v - a.v)) (by[o.a.cat] ||= []).push(o);
+  const e = G.lastE; if (!e?.scene || !G.on) return closeTab(); const by = {}; for (const o of e.list.slice().sort((a, b) => b.v - a.v)) (by[catOf(o)] ||= []).push(o);
   $('.sheet').innerHTML = `<h2>With ${G.sc.q.d.name}</h2><p class="lead">Everything ${G.me.d.name} could do in this moment. ${cap(pron(G.me)[0])} may refuse, and so may ${G.sc.q.d.name}.</p>${Object.keys(CATS).filter(k => by[k]).map(k => `<h3>${CATS[k]}</h3>${by[k].map(o => optHtml(o, { list: e.list, tries: 0 }, false)).join('')}`).join('')}<div class="bar" style="padding-top:18px"><button class="ghost" data-tab="now">Back</button></div>`;
 }
 // a turn that is theirs, and is about us
 function sceneAsked(e) {
   const c = G.sc, k = e.from.id + e.o.id; if (!c.full && !c.quiet && ZOOM[e.o.id] && G.fulls < 4) zoom(); const ch = Math.min(1, e.o.a.bold * 1.3 + (e.o.a.heat || 0) * .35), day = dayOf(e.t), seen = (G.askedM ||= {})[k];
-  const must = ['further', 'gonight', 'pill', 'toilet', 'handover', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
+  if (e.o.a.cat === 'sex' && !e.an.yes) return decide(null); const must = ['further', 'gonight', 'pill', 'toilet', 'handover', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
   if (!c.full) zoom(); G.askedM[k] = day; c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.sa = (G.sa || 0) + 1; sceneStage(); askAnswer(e, true);
 }
 function sceneBeat(e) {

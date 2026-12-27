@@ -8,6 +8,7 @@
 // ok      whether it is physically and socially possible right now
 // v: near (how close their bodies are), heat, depth (how honest it has got),
 //    tense, lead (who is steering, + is the one acting), pose, priv, place, h
+import { INTIMATE } from './intimate.js';
 const talk = v => !v.skin, up = v => !v.skin && v.pose !== 'bed', bed = v => v.pose === 'bed' && !v.skin, skin = v => v.skin;
 const pub = v => ['bar', 'club'].includes(v.place), out = v => v.place === 'river', home = v => v.place === 'home' && v.pose !== 'bed';
 const night = v => v.h >= 20 || v.h < 5;
@@ -58,7 +59,7 @@ export const MOVES = {
   order:     { cat: 'power', bold: .26, a: [.1, .03, .08, 0, .1, .02], b: [.03, .05, -.04, .11, -.02, .06], q: { lead: 1 }, qb: { yield: 1 }, s: { lead: .2 }, ok: up, max: 2 },
   youpick:   { cat: 'power', bold: .12, a: [.02, .05, -.04, .12, -.02, .07], b: [.13, .05, .06, 0, .13, .05], q: { yield: 1 }, qb: { lead: 1 }, s: { lead: -.2 }, ok: talk, max: 2 },
   asknice:   { cat: 'power', bold: .42, heat: .4, a: [.14, .05, .12, .02, .08, .04], b: [.12, .05, .14, .05, -.04, .06], q: { lead: 1.2, lust: .4, play: .3 }, qb: { yield: 1.2, lust: .4, play: .3 }, s: { lead: .3, heat: .16 }, ok: v => talk(v) && v.heat > .28, max: 1, stoke: .06 },
-  notyet:    { cat: 'power', bold: .4, heat: .45, a: [.15, .04, .12, .02, .08, .01], b: [.2, 0, .18, .02, -.04, .02], q: { lead: 1, lust: .4 }, qb: { yield: 1, lust: .5 }, s: { lead: .25, heat: .18 }, ok: v => v.heat > .4, max: 1, stoke: .1 },
+  notyet:    { cat: 'power', bold: .4, heat: .45, a: [.15, .04, .12, .02, .08, .01], b: [.2, 0, .18, .02, -.04, .02], q: { lead: 1, lust: .4 }, qb: { yield: 1, lust: .5 }, s: { lead: .25, heat: .18 }, ok: v => v.heat > .4 && !v.skin && !v.after, max: 1, stoke: .1 },
   kneel:     { cat: 'power', bold: .55, heat: .5, a: [.14, .08, .14, .1, -.02, .1], b: [.16, .08, .16, 0, .1, .06], q: { yield: 1.3, lust: .5, taboo: .3 }, qb: { lead: 1.3, lust: .5, taboo: .3 }, s: { lead: -.35, heat: .18 }, ok: v => v.priv && v.heat > .35 && v.pose !== 'bed', max: 1, stoke: .06 },
   praise:    { cat: 'power', bold: .25, heat: .3, a: [.06, .06, .01, .02, .08, .08], b: [.14, .12, .03, .08, .16, .1], q: { lead: .8, tender: .3 }, qb: { yield: .8, wanted: .6 }, s: { lead: .1, heat: .08 }, ok: v => v.lead > .2 && v.heat > .25, max: 2 },
   rules:     { cat: 'power', bold: .5, heat: .4, a: [.12, .04, .1, .06, .1, .12], b: [.12, .04, .12, .08, .04, .12], q: { lead: 1, open: .6, taboo: .5 }, qb: { yield: 1, open: .6, taboo: .5 }, s: { lead: .3, depth: .15, heat: .12 }, ok: v => v.priv && v.heat > .45 && (v.did('asknice') || v.did('kneel') || v.lead > .3), max: 1 },
@@ -101,15 +102,7 @@ export const MOVES = {
   pretend:   { cat: 'bed', bold: .05, free: true, a: [0, -.04, .04, .06, -.05, -.08], b: [-.05, -.05, .02, -.04, -.04, -.1], q: { alone: .4, open: -.6 }, s: { near: -.2, heat: -.2 }, ok: v => bed(v) && !v.after && v.n > 0, max: 1 },
   glow:      { cat: 'bed', bold: .02, free: true, a: [.13, .01, .05, 0, -.06, -.06], b: [-.03, -.04, .03, -.02, -.03, -.09], key: 'a:scroll', q: { idle: .8 }, s: { near: -.08 }, ok: v => bed(v), max: 2 },
   // ---- further. Everything here needs a yes, and a no ends it.
-  further:   { cat: 'bed', bold: .85, heat: 1, a: [.38, .34, .2, .08, .06, .26], b: [.38, .34, .2, .08, .1, .26], q: { lust: 1, tender: .3 }, s: { heat: .3, near: .3 }, ok: v => bed(v) && v.priv && !v.after && v.heat > .5 && v.near > .5 && v.sober, max: 1, skin: true, hope: { desire: -.8 } },
-  slowly:    { cat: 'skin', bold: .15, heat: .7, a: [.2, .26, .02, .14, .06, .26], b: [.2, .28, .02, .14, .08, .26], q: { tender: 1, lust: .6 }, s: { heat: .06, depth: .08 }, ok: skin, max: 2 },
-  tellme:    { cat: 'skin', bold: .3, heat: .7, a: [.24, .16, .1, .04, .08, .18], b: [.26, .18, .14, .08, .12, .18], q: { open: .8, lust: .7 }, s: { depth: .14, heat: .1 }, ok: skin, max: 1 },
-  lead:      { cat: 'skin', bold: .4, heat: .9, a: [.36, .26, .2, .06, .2, .16], b: [.32, .28, .18, .2, .02, .2], q: { lust: 1, lead: 1.4, taboo: .4 }, qb: { lust: 1, yield: 1.4, taboo: .4 }, s: { lead: .4, heat: .12 }, ok: skin, max: 2 },
-  yield:     { cat: 'skin', bold: .4, heat: .9, a: [.32, .28, .16, .22, .02, .22], b: [.36, .26, .2, .06, .2, .18], q: { lust: 1, yield: 1.4, taboo: .4 }, qb: { lust: 1, lead: 1.4, taboo: .4 }, s: { lead: -.4, heat: .12 }, ok: skin, max: 2 },
-  wrists:    { cat: 'skin', bold: .55, heat: .9, a: [.38, .24, .26, .04, .2, .16], b: [.38, .28, .26, .24, 0, .2], q: { lead: 1.5, taboo: .9, lust: .8 }, qb: { yield: 1.5, taboo: .9, lust: .8, pain: .3 }, s: { lead: .4, heat: .14 }, ok: v => skin(v) && v.lead > .25, max: 1 },
-  laughs:    { cat: 'skin', bold: .05, heat: .5, a: [.08, .26, -.06, .16, .06, .24], b: [.08, .26, -.06, .16, .06, .24], q: { play: 1, tender: .5 }, s: { tense: -.2 }, ok: skin, max: 1 },
-  stop:      { cat: 'skin', bold: .1, free: true, a: [-.1, -.02, -.1, .16, .1, 0], b: [-.12, -.08, .06, -.02, -.04, .04], q: { open: .5, alone: .3 }, s: { heat: -.6, near: -.1 }, ok: skin, max: 1 },
-  finish:    { cat: 'skin', bold: .1, heat: 1, a: [.34, .5, -.05, .3, .06, .34], b: [.34, .5, -.05, .3, .06, .34], need: { desire: -.95, sleep: .05 }, q: { lust: 1, tender: .4 }, s: { heat: -.7 }, ok: v => skin(v) && v.n - v.skinAt > 2, max: 1, calm: true },
+  further:   { cat: 'bed', bold: .85, heat: 1, a: [.38, .34, .2, .08, .06, .26], b: [.38, .34, .2, .08, .1, .26], q: { lust: 1, tender: .3 }, s: { heat: .3, near: .3 }, ok: v => !v.skin && v.priv && !v.after && v.near > .5 && v.sober && v.heat > (v.pose === 'bed' ? .5 : .7) && (v.pose === 'bed' || v.pose === 'car' || v.pose === 'sit' || v.place === 'boathouse'), max: 1, skin: true, hope: { desire: -.5 } },
   // ---- after
   stayin:    { cat: 'after', bold: .08, heat: .1, a: [.04, .16, -.2, .22, .06, .26], b: [0, .16, -.16, .22, .05, .32], q: { tender: 1 }, s: { near: .2, depth: .08 }, ok: v => v.after, max: 2 },
   askstay:   { cat: 'after', bold: .28, a: [.08, .04, .16, 0, 0, .18], b: [.08, .1, .04, .04, .16, .2], q: { open: .6, tender: .6 }, s: { depth: .1 }, ok: v => v.after && v.guest !== null, max: 1, stay: true },
@@ -120,4 +113,5 @@ export const MOVES = {
   tobed:     { cat: 'end', bold: .35, a: [.06, .1, -.1, .14, .01, .16], b: [.06, .1, -.1, .14, .01, .16], q: { tender: .6, lust: .3 }, s: { near: .2, heat: .06 }, pose: 'bed', ok: v => up(v) && v.priv && v.bedok && (v.h >= 20.5 || v.h < 5), max: 1 },
   leave:     { cat: 'end', bold: 0, free: true, a: [0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0], q: {}, s: {}, ok: v => !v.skin, max: 1, end: 'leave' },
 };
+Object.assign(MOVES, INTIMATE);
 for (const id in MOVES) MOVES[id].id = id;

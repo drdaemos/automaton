@@ -1,0 +1,10 @@
+// what happens in bed over whole months: node lab/bedseq.mjs seed months [print]
+import { makeWorld, run } from '../js/engine.js'; import { MOVES } from '../js/moves.js';
+const [seed = 1, n = 2, show = 0] = process.argv.slice(2), cnt = {}, no = {}, bi = {}, len = [], S = { sessions: 0, both: 0, one: 0, none: 0, stopped: 0, joined: 0, again: 0, fake: 0, nocondom: 0 }; let ph = {}, shown = 0;
+for (let i = 0; i < +n; i++) { const w = makeWorld(+seed + i), seen = []; let sc = w.scenes; Object.defineProperty(w, 'scenes', { get: () => sc, set: v => { for (const x of sc) if (!v.includes(x)) seen.push(x); sc = v; } }); w.log = seen; const g = run(w); let r = g.next(); while (!r.done && r.value.type !== 'end') r = g.next(null);
+  for (const s of w.log) { if (!s.x) continue; const k = s.ids.findIndex(x => /:further$/.test(x)), ids = s.ids.slice(k + 1); S.sessions++; S.again += (s.rounds || 1) > 1; const c = s.x.came; c[0] && c[1] ? S.both++ : c[0] || c[1] ? S.one++ : S.none++; S.stopped += ids.some(x => /:stop$/.test(x)); S.joined += s.x.ever; S.fake += ids.some(x => /:fake$/.test(x)); S.nocondom += s.x.prot === false; let p = '', nn = 0;
+    ids.forEach((x, j) => { const f = x.endsWith('!'), id = x.slice(2).replace('!', ''); if (!MOVES[id].grp || MOVES[id].grp === 'after') { p = ''; return; } nn++; cnt[id] = (cnt[id] || 0) + 1; if (f) no[id] = (no[id] || 0) + 1; else { if (p) bi[p + ' > ' + id] = (bi[p + ' > ' + id] || 0) + 1; p = id; } }); len.push(nn);
+    if (shown < +show && i === 0) { shown++; console.log(`\n${s.a.d.name} (a) + ${s.b.d.name} (b): ` + ids.join(' ')); } } }
+len.sort((a, b) => a - b); console.log(S, 'moves: median', len[len.length >> 1], 'p90', len[Math.floor(len.length * .9)]);
+console.log(Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}(${Math.round(100 * (no[k] || 0) / v)}% no)`).join(', '));
+console.log('NEVER', Object.keys(MOVES).filter(k => MOVES[k].cat === 'sex' && !cnt[k]).join(' ')); console.log(Object.entries(bi).sort((a, b) => b[1] - a[1]).slice(0, 40).map(x => x.join(' ')).join(' | '));

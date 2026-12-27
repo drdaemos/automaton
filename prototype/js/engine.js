@@ -636,7 +636,7 @@ export function answer(q, o, t, tt = t) {
   if (o.a.heat && !oriented(q, p) && o.id !== 'hold') return { r, yes: false, p: 0, v: -1 };
   if (o.a.heat) need += .1 + .12 * o.a.heat - lust(q, p) * .35;
   if (isBed(o.id)) need += .12 - .2 * closeness(q, p);
-  if (o.ease) need -= o.ease * .55; if (o.a.heat >= .8 && drunk(q) > .85) return { r, yes: false, p: 0, v: -1 };
+  if (o.ease) need -= o.ease * .55; if (o.a.heat >= .8 && (q.buzz || 0) > .8) return { r, yes: false, p: 0, v: -1 };
   if (o.id === 'invite') need += -.13 + (q.plans.some(x => dayOf(x.t) === dayOf(o.when)) ? 9 : q.d.job && isWorkday(q, t) && q.d.job.h[1] > hourOf(o.when) ? 9 : 0);
   const b = brake(q, r), stop = b.stop > .02 && rnd(q.w.seed, tt, q.i, 'abrake') < b.stop * .8;
   const pr = sig((r.v - need) * 11);
@@ -750,7 +750,8 @@ export function* consult(p, tt, c, list, isMe, x) {
     if (!cmd) break; // let them choose
     const y = list.find(z => z.key === cmd.key) || x.full().find(z => z.key === cmd.key); if (!y) break;
     if (y.key === c.o.key) { info.agreed = true; break; }
-    const cp = comply(p, y, list[0], tries), f = x.scene ? .5 : 1;
+    if (y.id === 'stop' || y.id === 'enough') { o = y; info.forced = true; info.fight = 0; info.instead = c.o; break; } // stopping is always allowed
+    const cp = comply(p, y, list[0], tries), f = x.scene ? .5 : 1; if ((y.a.cat === 'sex' || y.id === 'further') && y.v < -.3) cp.p = 0;
     push(p, [0, 0, .05, -.03, -.02, 0], (.4 + clamp(cp.fight, 0, 1.6)) * f);
     if (rnd(w.seed, tt, p.i, 'comply' + y.key + tries) < cp.p) { o = y; info.forced = true; info.fight = cp.fight; info.instead = c.o; break; }
     tries++; info.balked = { o: y, belief: cp.belief }; if (tries > 5) break;
@@ -758,6 +759,8 @@ export function* consult(p, tt, c, list, isMe, x) {
   return { o, info };
 }
 export function persuade(q, an, yes, o, tt) {
+  if (yes && o.a.cat === 'sex') return { ok: false };   // in bed a no stays a no
+  if (!yes && o.a.heat >= .8) return { ok: true };        // and saying no always works
   if (yes && o.a.heat >= .8 && (an.v < -.16 || !an.r || an.p === 0)) return { ok: false };   // nobody can be talked into bed by a voice
   const b = brake(q, an.r), fight = yes ? 1.1 * b.con * (b.strength || 0) + Math.max(0, -an.v) * .7 : Math.max(0, an.v) * .6;
   push(q, [0, 0, .05, -.03, -.02, 0], (.4 + fight) * (o.move ? .5 : 1)); return { ok: rnd(q.w.seed, tt, q.i, 'complyA') < sig((.95 - fight) * 6) };
@@ -813,7 +816,7 @@ export function* run(w, playerId) {
         }
         if (me && me.out) { while (me.out.length) yield me.out.shift(); }
       }
-      for (const sc of w.scenes.slice()) for (let k = 0; k < 3 && !sc.over; k++) { w.min = k * 5; yield* beat(w, sc, me, k); } w.min = 0;
+      for (const sc of w.scenes.slice()) for (let k = 0, m = 0; m < 15 && !sc.over; k++) { w.min = m; m += sc.skin ? 1.5 : 5; yield* beat(w, sc, me, k); } w.min = 0;
       if (me && me.out) while (me.out.length) yield me.out.shift();
       w.t++;
       if (h === 23.75) yield { type: 'dayend', day: dayOf(t) };
