@@ -9,6 +9,7 @@
 // v: near (how close their bodies are), heat, depth (how honest it has got),
 //    tense, lead (who is steering, + is the one acting), pose, priv, place, h
 import { INTIMATE } from './intimate.js';
+import { SPLIT } from './concrete.js';
 const talk = v => !v.skin, up = v => !v.skin && v.pose !== 'bed', bed = v => v.pose === 'bed' && !v.skin, skin = v => v.skin;
 const pub = v => ['bar', 'club'].includes(v.place), out = v => v.place === 'river', home = v => v.place === 'home' && v.pose !== 'bed';
 const night = v => v.h >= 20 || v.h < 5;
@@ -17,7 +18,7 @@ export const MOVES = {
   // ---- talk
   small:     { cat: 'talk', bold: .02, a: [.02, .05, -.02, .05, .01, .07], b: [.02, .05, -.02, .05, .01, .07], q: { talk: .8 }, s: { depth: .01 }, ok: v => talk(v) && v.n < 12, max: 3 },
   askabout:  { cat: 'talk', bold: .05, a: [.06, .04, 0, .02, .03, .1], b: [.08, .06, .02, .02, .12, .12], q: { talk: .8, care: .3 }, s: { depth: .06 }, ok: talk, max: 3 },
-  opinion:   { cat: 'talk', bold: .1, a: [.06, .04, .04, .02, .1, .06], b: [.05, .03, .02, 0, 0, .05], q: { talk: .7, open: .3 }, s: { depth: .05 }, ok: talk, max: 4 },
+  opinion:   { cat: 'talk', bold: .1, a: [.06, .04, .04, .02, .1, .06], b: [.05, .03, .02, 0, 0, .05], q: { talk: .7, open: .3 }, s: { depth: .05 }, ok: v => talk(v) && v.topic, max: 4 },
   story:     { cat: 'talk', bold: .12, a: [.12, .1, .06, .02, .1, .06], b: [.12, .12, .02, .03, 0, .08], q: { talk: .8, show: .6, play: .3 }, s: { depth: .02 }, ok: talk, max: 2 },
   joke:      { cat: 'talk', bold: .1, a: [.1, .16, .03, .07, .05, .08], b: [.1, .18, 0, .08, .02, .08], q: { play: 1 }, s: { tense: -.12, near: .02 }, ok: talk, max: 3 },
   tease:     { cat: 'talk', bold: .2, a: [.16, .12, .08, .03, .06, .05], b: [.16, .1, .1, .02, .01, .06], q: { play: .8, lust: .15 }, s: { heat: .05, near: .03, tense: .02 }, ok: talk, max: 3 },
@@ -34,7 +35,7 @@ export const MOVES = {
   askwhere:  { cat: 'talk', bold: .2, a: [.05, -.03, .2, -.05, .05, -.02], b: [0, -.06, .26, -.14, -.06, -.04], q: { claim: 1, conflict: .4 }, s: { tense: .22 }, ok: v => talk(v) && v.suspect, max: 1 },
   heard:     { cat: 'talk', bold: .3, a: [.12, 0, .16, -.02, .04, 0], b: [.02, -.08, .28, -.14, -.16, -.06], q: { conflict: .3, tattle: .6 }, s: { tense: .16, depth: .05 }, ok: v => talk(v) && v.knows, max: 1 },
   comfort:   { cat: 'talk', bold: .2, a: [.02, .06, -.04, .05, .14, .16], b: [0, .1, -.18, .24, .06, .2], q: { care: 1 }, s: { near: .12, tense: -.15 }, ok: v => talk(v) && v.qlow, max: 2 },
-  advise:    { cat: 'talk', bold: .16, a: [.04, .02, .02, 0, .14, .05], b: [.02, 0, .03, .03, -.02, .04], q: { lead: .4, care: .5 }, s: { lead: .08 }, ok: talk, max: 1 },
+  advise:    { cat: 'talk', bold: .16, a: [.04, .02, .02, 0, .14, .05], b: [.02, 0, .03, .03, -.02, .04], q: { lead: .4, care: .5 }, s: { lead: .08 }, ok: v => talk(v) && (v.qlow || v.last && !v.last.mine && ['complain', 'confess'].includes(v.last.id)), max: 1 },
   dare:      { cat: 'talk', bold: .3, a: [.22, .1, .2, 0, .06, .04], b: [.24, .1, .28, -.02, .08, .05], q: { risk: .9, play: .6, lead: .3 }, s: { heat: .06, near: .04 }, ok: v => talk(v) && night(v), max: 1 },
   needle:    { cat: 'fight', bold: .2, hostile: true, a: [.1, .02, .14, -.02, .08, -.05], b: [-.02, -.12, .22, -.12, -.2, -.1], q: { spite: 1, conflict: .3 }, s: { tense: .22 }, ok: v => talk(v) && (v.hurt > .05 || v.tense > .25), max: 2 },
   sorry:     { cat: 'talk', bold: .3, a: [0, .04, .05, .16, .16, .12], b: [0, .06, -.08, .1, .12, .14], q: { open: .6, yield: .3 }, s: { tense: -.35, depth: .08 }, ok: v => talk(v) && (v.qhurt > .06 || v.tense > .35), max: 2 },
@@ -114,4 +115,6 @@ export const MOVES = {
   leave:     { cat: 'end', bold: 0, free: true, a: [0, 0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0, 0], q: {}, s: {}, ok: v => !v.skin, max: 1, end: 'leave' },
 };
 Object.assign(MOVES, INTIMATE);
+// one rule, several visible ways of doing it
+for (const like in SPLIT) { const r = MOVES[like]; delete MOVES[like]; for (const id in SPLIT[like]) { const { when } = SPLIT[like][id]; MOVES[id] = { ...r, like, max: like === 'askabout' ? 2 : 1, maxAll: r.max || 9, ok: when ? v => r.ok(v) && when(v) : r.ok }; } }
 for (const id in MOVES) MOVES[id].id = id;

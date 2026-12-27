@@ -226,7 +226,7 @@ export function bedPlace(p, q) {
 // the memory keys an option touches, with weights
 export function keysOf(p, o, asTarget) {
   const k = {}, a = o.a, other = asTarget ? o.from : o.to;
-  k[a.key || 'a:' + o.id] = 1;
+  k[a.key || 'a:' + (a.like || o.id)] = 1;
   const q = asTarget && a.qb ? a.qb : a.q; for (const x in q) k['q:' + x] = q[x];
   if (o.solo) k[placeKey(p, o.at)] = .5; else if (!a.remote) k[placeKey(p, o.at)] = .35;
   if (other) {
@@ -618,10 +618,14 @@ function doSocial(p, o, yes, info, r) {
   return { type: 'social', p, q, o, yes, d, dq, pre, preQ, post: feltAll(p), postQ: feltAll(q), note, others, guilt: gp, guiltQ: gq, first: met && yes, worth, worthQ: wq, mem: m, memQ: mq2, info, heat, bet, lesson, lessonQ };
 }
 // people bring up who they are; the other person hears it through how close they feel
-export function topic(p, q, ep, eq, note) {
+// the thing this person would bring up with that person right now
+export function topicOf(p, q) {
   const w = p.w; let best = null, bs = .1;
   for (const id in p.b) { if (BELIEFS[id].fact) continue; let s = p.b[id].s * .5; for (const i in IDENTITIES) if (IDENTITIES[i].has[id]) s += alignment(p, i) ** 2 * .8; s *= .3 + rnd(w.seed, w.t, p.i * 13 + q.i, id); if (id === 'guarded') continue; if (s > bs) { bs = s; best = id; } }
-  if (!best) return; note.topic = best;
+  return best;
+}
+export function topic(p, q, ep, eq, note) {
+  const best = topicOf(p, q); if (!best) return; note.topic = best;
   let agree = 0; const a = BELIEFS[best].about;
   for (const id in q.b) { let v = 0; for (const k in a) if (BELIEFS[id].about[k]) v += Math.sign(a[k]) * BELIEFS[id].about[k]; if (id === best) v = 1.2; agree += clamp(v) * q.b[id].s; }
   agree = clamp(agree); note.agree = agree;

@@ -8,7 +8,7 @@ import { scene, town, TOWN_AT, HOME_AT } from './scenes.js';
 import { label, offer, whyText, whyOne, tell, inside, clock, DOW, changeLine, relWords, memLine, keyName, placeName, newsLine, fill, pron, DONE, lessonLine, shortLine, tellMove, tellEnd, tellClue, whereLine, insideMove, sceneShort, dreamLine, afterLine, resetUsed } from './text.js';
 import { oneMonth, summary, grew, firstSplit } from './summary.js';
 
-const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow3';
+const $ = (s, e = document) => e.querySelector(s), app = $('#app'), SAVE = 'merrow4';
 const cap = s => s[0].toUpperCase() + s.slice(1), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CNAME = ['Dopamine', 'Endorphins', 'Noradrenaline', 'GABA', 'Serotonin', 'Oxytocin'], CQ = ['What matters right now?', 'How good does this feel?', 'How alert do I need to be?', 'Can I let go?', 'Am I doing OK, can I wait?', 'Who do I feel close to?'];
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, set(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)); } catch { /* private mode */ } }, del() { try { localStorage.removeItem(SAVE); } catch { /* same */ } } };
@@ -58,7 +58,7 @@ const next = cmd => handle(G.gen.next(cmd || null));
 function decide(cmd) { if (cmd) { G.log.push({ i: G.idx, c: cmd }); G.pushes++; } G.idx++; next(cmd); }
 
 // things worth keeping in the diary
-const KEEP = { confess: 1, comeclean: 1, lie: 1, love: 1, kneel: 1, handover: 1, rules: 1, pill: 1, toilet: 1, jumpin: 1, breakin: 1, gomine: 1, gonight: 1, throw: 1, shout: 1, makeup: 1, further: 1, stop: 1, askstay: 1, heard: 1, wall: 1 };
+const KEEP = { confess: 1, comeclean: 1, lie: 1, love: 1, kneel: 1, youdecide: 1, wristsout: 1, rules: 1, pill: 1, toilet: 1, jumpin: 1, breakin: 1, gomine: 1, gonight: 1, plate: 1, glassfloor: 1, keys: 1, shout: 1, makeup: 1, further: 1, stop: 1, askstay: 1, heard: 1, wallkiss: 1, beltkiss: 1 };
 function note(e) {
   if (e.type === 'move') { if (KEEP[e.o.id] && (e.first || !e.yes || e.note.secret || e.note.about || e.o.a.bold > .5) || e.first && e.o.a.bold > .4 || e.note.caught) G.diary.push({ t: G.w.t, s: tellMove(e, G.me), q: e.p === G.me ? e.q.id : e.p.id }); return; }
   if (e.type === 'night' && e.dream) G.diary.push({ t: G.w.t, s: dreamLine(e.p, e.dream) });
@@ -201,7 +201,7 @@ function closeUp(s, e) {
   if (G.pushed) v += .6; if (s.first) v += .25; v += Math.min(.4, T.pull * .8) + Math.min(.3, T.hurt); if (h >= 18 || h < 4) v += .25; if (me.d.spouse === q.id) v -= .15 * Math.min(3, G.sawSpouse || 0);
   void e; return v > [.45, .6, .95, 1.35][Math.min(3, G.fulls)];
 }
-const ZOOM = { confess: 1, comeclean: 1, askwhere: 1, gomine: 1, gonight: 1, shout: 1, throw: 1, love: 1, kneel: 1, handover: 1, wall: 1, pill: 1, toilet: 1, breakin: 1, jumpin: 1, makeup: 1, further: 1, heard: 1, cry: 1, stop: 1 };
+const ZOOM = { confess: 1, comeclean: 1, askwhere: 1, gomine: 1, gonight: 1, shout: 1, plate: 1, glassfloor: 1, keys: 1, love: 1, kneel: 1, youdecide: 1, wristsout: 1, wallkiss: 1, beltkiss: 1, pill: 1, toilet: 1, breakin: 1, jumpin: 1, makeup: 1, further: 1, heard: 1, cry: 1, stop: 1 };
 function sceneStart(e) {
   const s = e.s, me = G.me, q = s.a === me ? s.b : s.a, full = closeUp(s, e); G.pushed = false; G.sc = { s, q, full, lines: [], asked: G.beat, seen: 0, hush: 0 };
   if (!full) { $('.panel').innerHTML.includes('id="closer"') || void 0; tick(sceneIntro(s, me, q)); addCloser(); return wait(1150); }
@@ -238,13 +238,14 @@ function askMove(e) {
   const list = [e.leaning]; if (e.balked) list.push(e.balked.o); if (e.held) list.push(e.held.o); const uniq = list.filter((o, i) => list.findIndex(x => x.key === o.key) === i), cats = {}; for (const o of uniq) cats[catOf(o)] = 1;
   for (const o of e.list.slice().sort((x, y) => y.v + charge(y) * .5 - x.v - charge(x) * .5)) { if (uniq.length >= (innerHeight < 900 && innerWidth < 900 ? 3 : 4)) break; if (uniq.some(x => x.key === o.key) || o.id === 'leave' || (cats[catOf(o)] || 0) >= 1 && uniq.length < 3 || (cats[catOf(o)] || 0) >= 2 || o.v < -.35) continue; uniq.push(o); cats[catOf(o)] = (cats[catOf(o)] || 0) + 1; }
   e.show = uniq; const last = c.lines[c.lines.length - 1]; let h = `What does ${n} do?`, s2 = tellClue(c.q, c.s, me);
-  if (e.balked) { h = `${n} won’t.`; s2 = e.balked.belief ? `“${BELIEFS[e.balked.belief].t}.” You can push harder.` : 'You can push harder.'; } else if (e.held && e.held.con > .15) { h = `${n} wants to ${low(label(me, e.held.o))}.`; s2 = `${cap(pr[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pr[3]} out of it.`; }
+  if (e.balked) { h = `${n} won’t.`; s2 = e.balked.belief ? `“${BELIEFS[e.balked.belief].t}.” You can push harder.` : 'You can push harder.'; } else if (e.held && e.held.con > .15) { h = `${n} wants to ${dot(low(label(me, e.held.o)))}`; s2 = `${cap(pr[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pr[3]} out of it.`; }
   const lv = e.list.find(o => o.id === 'leave');
   $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(h)}</h2>${s2 ? `<p class="sub">${esc(s2)}</p>` : ''}${uniq.map(o => optHtml(o, e, o === e.leaning, e.held && o === e.held.o ? 'holding back' : e.balked && o === e.balked.o ? 'push harder' : '')).join('')}<div class="bar"><button class="ghost" id="allmoves">Something else</button>${lv && e.leaning !== lv ? '<button class="ghost" data-key="m:leave">Leave</button>' : ''}<button class="ghost" data-key="-">Let ${pr[1]} choose</button></div>`;
   G.on = k => { G.on = null; if (k !== '-' && !k.startsWith('m:')) { G.want = k; return decide({ key: 'm:leave' }); } decide(k === '-' ? null : { key: k }); };
 }
+const dot = t => /[.?!]”?$/.test(t) ? t : t + '.';
 const catOf = o => o.a.cat === 'sex' ? 'sx_' + o.a.grp : o.a.cat;
-const CATS = { talk: 'Talk', touch: 'Get closer', power: 'Who decides', use: 'Have something', do: 'Do something', go: 'Go somewhere', fight: 'Fight', bed: 'In bed', sx_clothes: 'Clothes', sx_warm: 'Warming up', sx_hands: 'Hands and mouths', sx_talk: 'Saying it', sx_control: 'Who is in charge', sx_practical: 'Practical', sx_sex: 'Having sex', sx_climax: 'Getting there, or stopping', after: 'After', end: 'End it' };
+const CATS = { talk: 'Talk', touch: 'Get closer', power: 'Giving and taking orders', use: 'Have something', do: 'Do something', go: 'Go somewhere', fight: 'Fight', bed: 'In bed', sx_clothes: 'Clothes', sx_warm: 'Warming up', sx_hands: 'Hands and mouths', sx_talk: 'Talking', sx_control: 'Orders, holding down, tying', sx_practical: 'Practical', sx_sex: 'Having sex', sx_climax: 'Coming, or stopping', after: 'After', end: 'End it' };
 function renderMoves() {
   const e = G.lastE; if (!e?.scene || !G.on) return closeTab(); const by = {}; for (const o of e.list.slice().sort((a, b) => b.v - a.v)) (by[catOf(o)] ||= []).push(o);
   $('.sheet').innerHTML = `<h2>With ${G.sc.q.d.name}</h2><p class="lead">Everything ${G.me.d.name} could do in this moment. ${cap(pron(G.me)[0])} may refuse, and so may ${G.sc.q.d.name}.</p>${Object.keys(CATS).filter(k => by[k]).map(k => `<h3>${CATS[k]}</h3>${by[k].map(o => optHtml(o, { list: e.list, tries: 0 }, false)).join('')}`).join('')}<div class="bar" style="padding-top:18px"><button class="ghost" data-tab="now">Back</button></div>`;
@@ -252,7 +253,7 @@ function renderMoves() {
 // a turn that is theirs, and is about us
 function sceneAsked(e) {
   const c = G.sc, k = e.from.id + e.o.id; if (!c.full && !c.quiet && ZOOM[e.o.id] && G.fulls < 4) zoom(); const ch = Math.min(1, e.o.a.bold * 1.3 + (e.o.a.heat || 0) * .35), day = dayOf(e.t), seen = (G.askedM ||= {})[k];
-  if (e.o.a.cat === 'sex' && !e.an.yes) return decide(null); const must = ['further', 'gonight', 'pill', 'toilet', 'handover', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
+  if (e.o.a.cat === 'sex' && !e.an.yes) return decide(null); const must = ['further', 'gonight', 'pill', 'toilet', 'youdecide', 'wristsout', 'gomine'].includes(e.o.id) && !(seen >= day - 1); if (!(c.full || must && !c.quiet) || ch < .42 || seen >= day - 2 && !must || c.seen - (c.asked2 ?? -9) < 2 && !must) return decide(null);
   if (!c.full) zoom(); G.askedM[k] = day; c.asked2 = c.seen; c.asks = (c.asks || 0) + 1; G.sa = (G.sa || 0) + 1; sceneStage(); askAnswer(e, true);
 }
 function sceneBeat(e) {
@@ -307,7 +308,7 @@ function ask(e) {
   const kinds = new Set(list.map(kind)); for (const o of e.list.slice().sort((a, b) => b.v + charge(b) * .45 - a.v - charge(a) * .45)) { if (list.length >= 4) break; if (list.includes(o) || kinds.has(kind(o)) || o.v < -.2) continue; list.push(o); kinds.add(kind(o)); }
   e.show = list; const n = me.d.name; let h, s = '';
   if (e.balked) { h = `${n} won’t.`; s = e.balked.belief ? `“${BELIEFS[e.balked.belief].t}.” You can push harder. It costs ${pron(me)[1]}.` : `You can push harder. It costs ${pron(me)[1]}.`; }
-  else if (e.held && e.held.con > .15) { h = `${n} wants to ${low(label(me, e.held.o))}.`; s = `${cap(pron(me)[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pron(me)[3]} out of it.`; }
+  else if (e.held && e.held.con > .15) { h = `${n} wants to ${dot(low(label(me, e.held.o)))}`; s = `${cap(pron(me)[0])} ${me.d.g === 'n' ? 'are' : 'is'} talking ${pron(me)[3]} out of it.`; }
   else if (hourOf(e.t) >= 17 && G.firstEve !== dayOf(e.t)) { h = `The evening is ${n}’s.`; G.firstEve = dayOf(e.t); }
   else h = `What should ${n} do?`;
   if (!G.taught) { G.taught = true; s = s || `The bigger the dot, the more ${pron(me)[0]} want${me.d.g === 'n' ? '' : 's'} it. Pick one to push ${pron(me)[1]}.`; }
@@ -320,7 +321,7 @@ function askAnswer(e, inScene) {
   const r = e.an.r, pro = whyText(me, r, 1, 2), con = [...(r.st.topCon && r.st.con > .12 ? [`“${BELIEFS[r.st.topCon].t}”`] : []), ...whyText(me, r, -1, 2)].filter((x, i, a) => a.indexOf(x) === i).slice(0, 2);
   const lean = e.an.yes ? `${me.d.name} is about to say yes.` : `${me.d.name} is about to say no.`;
   const op = (yes, t, w) => `<button class="opt ${yes === e.an.yes ? 'lean' : ''}" data-yes="${yes ? 1 : 0}"><i class="dot" style="width:22px;height:22px;background:${yes ? COLS[5] : '#5b7a7d'}"></i><span><b>${t}</b><small>${esc(w.join(', '))}</small></span><span class="tag">${yes === e.an.yes ? 'leaning' : ''}</span></button>`;
-  $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(offer(me, q, e.o))}.</h2><p class="sub">${lean}</p>${op(true, heat ? 'Go with it' : e.o.id === 'invite' ? 'Say yes' : 'Let it happen', pro)}${op(false, heat > .6 ? 'No' : 'Turn it down', con)}<div class="bar"></div>`;
+  $('.panel').innerHTML = `${last ? `<div class="script one"><p>${esc(last[0])}</p></div>` : ''}<h2 class="ask">${esc(dot(offer(me, q, e.o)))}</h2><p class="sub">${lean}</p>${op(true, heat ? 'Go with it' : e.o.id === 'invite' ? 'Say yes' : 'Let it happen', pro)}${op(false, heat > .6 ? 'No' : 'Turn it down', con)}<div class="bar"></div>`;
   G.onA = yes => { G.onA = null; if (yes && !inScene) G.pushed = true; decide(yes === e.an.yes ? null : { yes }); };
 }
 
